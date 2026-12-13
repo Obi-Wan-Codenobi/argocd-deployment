@@ -8,4 +8,4 @@ resources:
   - ingress.yaml
 images:
   - name: kodenobi/dispatcherhq-client
-    newTag: "2033478"
+    newTag: "d1e0d34"
