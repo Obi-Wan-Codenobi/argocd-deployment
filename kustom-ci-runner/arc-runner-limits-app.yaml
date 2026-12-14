@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: arc-runner-limits
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Obi-Wan-Codenobi/argocd-deployment.git
+    targetRevision: main
+    path: kustom-ci-runner/limits
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: arc-runners
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

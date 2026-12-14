@@ -20,10 +20,9 @@ spec:
           image: kodenobi/dispatcherhq-client:latest
           ports:
             - containerPort: 3000
-          # resources:
-          #   limits:
-          #     cpu: "500m"
-          #     memory: "512Mi"
-          #   requests:
-          #     cpu: "250m"
-          #     memory: "256Mi"
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              memory: "768Mi"
