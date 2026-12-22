@@ -12,6 +12,10 @@ spec:
     spec:
       containers:
       - name: portfolio-website-container
+        envFrom:
+          - secretRef:
+              name: portfolio-secrets
+              optional: true
         ports:
             - containerPort: 3000 
         # resources: # adjust resource requests and limits for testing.
