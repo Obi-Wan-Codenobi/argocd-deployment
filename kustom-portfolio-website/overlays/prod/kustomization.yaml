@@ -8,4 +8,4 @@ resources:
   - ingress.yaml
 images:
   - name: kodenobi/portfolio-website
-    newTag: c87886f
+    newTag: 706902e
