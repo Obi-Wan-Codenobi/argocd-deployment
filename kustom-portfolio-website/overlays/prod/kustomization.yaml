@@ -6,6 +6,7 @@ patches:
 resources:
   - ../../base
   - ingress.yaml
+  - database.yaml
 images:
   - name: kodenobi/portfolio-website
     newTag: 6aaf395
