@@ -9,4 +9,4 @@ resources:
   - database.yaml
 images:
   - name: kodenobi/portfolio-website
-    newTag: 6aaf395
+    newTag: 52d2cab
