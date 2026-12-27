@@ -12,7 +12,7 @@ Nothing secret is committed here: every file in this folder is safe in a public 
 | `apps/openbao-config-app.yaml` | Argo Application: the `config/` folder (policies, roles, bootstrap job) |
 | `config/` | A PostSync job that idempotently enables `kv`, Kubernetes auth, policies and roles |
 
-Create the three Applications by pasting each file in the Argo UI (no comments inside `values`).
+The root app (`root-app.yaml`) creates the three Applications from `apps/`. Keep comments out of `values`.
 The cloudflared route `vault.kadesingleton.com` exposes the UI only. The API stays inside the cluster.
 
 ## Secret layout (the path is the alias)

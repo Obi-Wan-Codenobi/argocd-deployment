@@ -9,15 +9,13 @@ k8s events ───────────────────────
 EC2 docker containers ──Alloy──> logs.kadesingleton.com (Cloudflare Access service token)
 ```
 
-Everything is in git, so pasting one Application rebuilds it all: Loki, Alloy,
+Everything is in git, so the root app (`root-app.yaml`) rebuilds it all: Loki, Alloy,
 Grafana, the datasource and every dashboard. Grafana keeps no state of its own
 (`persistence: false`); its only secret, the admin login, comes from OpenBao.
 
 ## Layout
 
-- `logging-app.yaml`: the one Application to paste in the Argo UI. It syncs
-  `apps/`.
-- `apps/`: one Application per component.
+- `apps/`: one Application per component, created by the root app.
   - `loki.yaml`: single-binary Loki, filesystem storage on a 10Gi volume, 14-day
     retention.
   - `alloy.yaml`: collector. It tails pod logs from `/var/log/pods` and Kubernetes

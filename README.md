@@ -1,5 +1,21 @@
 # argocd-deployment
 
+## How apps get into the cluster
+
+`root-app.yaml` is the only Application applied by hand, once:
+
+```
+sudo kubectl apply -n argocd -f https://raw.githubusercontent.com/Obi-Wan-Codenobi/argocd-deployment/main/root-app.yaml
+```
+
+It creates every Application in any `*/apps/` folder and keeps them in sync with
+`main`. To add something to the cluster, merge a new file into an `apps/` folder.
+Removing a file does not delete the app: delete it in Argo as well.
+
+Apps created by hand before the root app (the tunnel, DispatcherHQ, the portfolio,
+ingress-nginx, cert-manager and the CI runner set) are not in git yet and keep
+running as they are.
+
 ## To do
 
 This repo is public. Never commit a secret, a filled-in `.env` file or a database
@@ -10,18 +26,20 @@ dump here.
 Details in [kustom-vault](kustom-vault/README.md). Run the `kubectl` steps on the
 server.
 
-- [ ] In Cloudflare Zero Trust, add an Access application for `vault.kadesingleton.com`
-      that allows only your email. Check that the hostname has a DNS record pointing
-      at the tunnel.
-- [ ] Create the unseal key, copy it somewhere offline, then delete the local file:
+- [ ] Apply `root-app.yaml` once (see above). It takes over the three vault apps.
+- [x] In Cloudflare Zero Trust, add an Access application for `vault.kadesingleton.com`
+      that allows only your email.
+- [ ] Check that `vault.kadesingleton.com` loads. If it shows a 404, restart the tunnel
+      once: `kubectl -n cloudflare-tunnel rollout restart deployment/cloudflared`.
+- [x] Create the unseal key, copy it somewhere offline, then delete the local file:
       `kubectl create namespace openbao`, then
       `head -c 32 /dev/urandom > key && kubectl -n openbao create secret generic openbao-unseal-key --from-file=key=./key`.
-- [ ] In Argo, paste and sync `kustom-vault/apps/openbao-app.yaml` and
+- [x] Install `kustom-vault/apps/openbao-app.yaml` and
       `kustom-vault/apps/external-secrets-app.yaml`.
-- [ ] Initialise: `kubectl -n openbao exec -it openbao-0 -- bao operator init`. Save the
+- [x] Initialise: `kubectl -n openbao exec -it openbao-0 -- bao operator init`. Save the
       recovery keys and root token in your password manager.
-- [ ] `kubectl -n openbao create secret generic openbao-bootstrap-token --from-literal=token=<root token>`
-- [ ] In Argo, paste and sync `kustom-vault/apps/openbao-config-app.yaml`. When
+- [x] `kubectl -n openbao create secret generic openbao-bootstrap-token --from-literal=token=<root token>`
+- [x] Install `kustom-vault/apps/openbao-config-app.yaml`. When
       `kubectl -n openbao get jobs` shows the bootstrap job complete, delete the
       token: `kubectl -n openbao delete secret openbao-bootstrap-token`.
 - [ ] Sign in at https://vault.kadesingleton.com with the root token. Add
@@ -47,8 +65,8 @@ Details in [kustom-logging](kustom-logging/README.md). Needs the vault first.
       and secret. Add an Access application for `logs.kadesingleton.com` with one
       policy: action **Service Auth**, include that service token.
 - [ ] Check that `grafana` and `logs` have DNS records pointing at the tunnel.
-- [ ] In Argo, paste and sync `kustom-logging/logging-app.yaml`. It creates the other
-      four apps.
+- [ ] Nothing to paste: the root app creates the four logging apps. Grafana stays
+      not ready until `kv/ns/logging/grafana-admin` exists.
 - [ ] Check: `kubectl -n logging get pods` shows loki, grafana and alloy running, and
       https://grafana.kadesingleton.com shows the Platform and Portfolio dashboards
       with data.
