@@ -22,6 +22,10 @@ The cloudflared route `vault.kadesingleton.com` exposes the UI only. The API sta
   Example: `kv/ns/prod/portfolio-secrets` becomes the `portfolio-secrets` Secret in `prod`.
 - `kv/shared/<group>/<name>`: secrets many roles use. Access is granted per group by a policy
   (`shared-github` covers `kv/shared/github/*`).
+- `kv/sa/<namespace>/<serviceaccount>/<name>`: secrets for one ServiceAccount only, for
+  low-trust agents. They cannot list or read anything else, not even the names of shared
+  secrets or the catalog. Put what such an agent may use under its own path, including its
+  own catalog entry if it needs one.
 - `kv/catalog`: one entry of `alias: description` pairs. Agents read it to discover what exists.
   It holds names and descriptions only, never values.
 
@@ -39,7 +43,8 @@ bao kv get kv/catalog             # what each alias is for
 bao kv get kv/ns/agents/<name>    # a value they are allowed to read
 ```
 
-Use `role=ci-runner` in `arc-runners`. `BAO_ADDR` is `http://openbao.openbao.svc.cluster.local:8200`.
+Use `role=ci-runner` in `arc-runners`. Agents in the `agents-lowtrust` namespace use
+`role=agent-lowtrust` and only see `kv/sa/agents-lowtrust/<their serviceaccount>/`. `BAO_ADDR` is `http://openbao.openbao.svc.cluster.local:8200`.
 
 ## Adding things
 

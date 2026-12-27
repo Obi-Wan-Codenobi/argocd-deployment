@@ -16,5 +16,6 @@ configMapGenerator:
     files:
       - policies/admin-config.hcl
       - policies/names-only.hcl
+      - policies/own-identity.hcl
       - policies/own-namespace.hcl
       - policies/shared-github.hcl

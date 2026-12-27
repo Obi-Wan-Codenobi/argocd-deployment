@@ -3,3 +3,4 @@ bootstrap     openbao                     openbao-bootstrap  admin-config
 workload      prod,dev-dispatcherhq       vault-reader       own-namespace
 ci-runner     arc-runners                 *                  own-namespace,names-only,shared-github
 agent         agents                      *                  own-namespace,names-only,shared-github
+agent-lowtrust agents-lowtrust            *                  own-identity
