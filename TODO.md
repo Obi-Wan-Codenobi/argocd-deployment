@@ -83,6 +83,16 @@ Secrets now come from OpenBao ([kustom-vault](kustom-vault/README.md)).
 - [ ] In a private window, open a few pages, then look for that visit in the studio.
 - [ ] Create a link in the studio, click it, and check that the click is counted.
 
+## Turn on the recruiter view
+
+- [ ] In Cloudflare DNS, add a record for `recruit.kadesingleton.com` pointing at the
+      tunnel (CNAME to `<tunnel id>.cfargotunnel.com`, proxied). Do not put
+      Cloudflare Access on it: the page is public.
+- [ ] Fill in name, email, LinkedIn and education in
+      `website/src/lib/recruiter.ts` in portfolio-website.
+- [ ] After both merge, check that https://recruit.kadesingleton.com shows the
+      resume and that "Download resume" returns the PDF.
+
 ## Later
 
 - [ ] Back the database up on a schedule. Nothing does yet.
