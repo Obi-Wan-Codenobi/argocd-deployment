@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: portfolio-website-container
-          image: kodenobi/portfolio-website:7c47995
+          image: kodenobi/portfolio-website:20042f6
           ports:
             - containerPort: 3000
           resources:
