@@ -5,12 +5,12 @@ dump here.
 
 ## Turn on the portfolio studio
 
-The commands are in the [README](README.md#portfolio-website).
+Secrets now come from OpenBao ([kustom-vault](kustom-vault/README.md)).
 
 - [ ] Choose a studio password of 12 or more characters and save it in a password
       manager.
-- [ ] Create `portfolio-secrets` in the `prod` namespace.
-- [ ] Annotate it so Argo CD leaves it alone.
+- [ ] Add `kv/ns/prod/portfolio-secrets` in the vault UI with `STUDIO_PASSWORD`,
+      `STUDIO_SECRET`, `POSTGRES_PASSWORD` and `DATABASE_URL`.
 - [ ] Check that `kubectl describe secret portfolio-secrets -n prod` lists
       `DATABASE_URL`, `POSTGRES_PASSWORD`, `STUDIO_PASSWORD` and `STUDIO_SECRET`.
 - [ ] Check that `kubectl get pods,pvc -n prod` shows `portfolio-db-0` ready and its

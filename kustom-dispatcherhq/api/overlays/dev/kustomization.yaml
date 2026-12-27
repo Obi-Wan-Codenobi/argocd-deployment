@@ -6,6 +6,7 @@ patches:
 resources:
   - ../../base
   - ingress.yaml
+  - vault.yaml
 images:
   - name: kodenobi/dispatcherhq-api
     newTag: "d1e0d34"

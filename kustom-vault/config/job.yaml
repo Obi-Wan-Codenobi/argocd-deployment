@@ -1,0 +1,42 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: openbao-config
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      serviceAccountName: openbao-bootstrap
+      restartPolicy: Never
+      containers:
+        - name: configure
+          image: quay.io/openbao/openbao:2.7.4
+          command: ["/bin/sh", "/config/bootstrap.sh"]
+          env:
+            - name: BOOTSTRAP_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: openbao-bootstrap-token
+                  key: token
+                  optional: true
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: policies
+              mountPath: /policies
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+      volumes:
+        - name: config
+          configMap:
+            name: openbao-config
+        - name: policies
+          configMap:
+            name: openbao-policies
