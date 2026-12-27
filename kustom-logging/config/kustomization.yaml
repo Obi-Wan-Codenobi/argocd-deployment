@@ -1,0 +1,32 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: logging
+
+resources:
+  - vault.yaml
+
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    grafana_dashboard: "1"
+
+configMapGenerator:
+  - name: dashboards-dispatcherhq
+    files:
+      - dashboards/dispatcherhq/dispatcherhq-prod.json
+      - dashboards/dispatcherhq/dispatcherhq-cluster.json
+    options:
+      annotations:
+        grafana_folder: DispatcherHQ
+  - name: dashboards-portfolio
+    files:
+      - dashboards/portfolio/portfolio.json
+    options:
+      annotations:
+        grafana_folder: Portfolio
+  - name: dashboards-platform
+    files:
+      - dashboards/platform/platform.json
+    options:
+      annotations:
+        grafana_folder: Platform

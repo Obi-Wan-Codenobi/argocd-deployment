@@ -20,6 +20,16 @@ data:
       - hostname: vault.kadesingleton.com
         service: http://openbao.openbao.svc.cluster.local:8200
 
+      # Private: Grafana — protect this with Cloudflare Access in the dashboard
+      - hostname: grafana.kadesingleton.com
+        service: http://grafana.logging.svc.cluster.local:80
+
+      # Private: Loki push only — protect this with a Cloudflare Access service token.
+      # Remote hosts (DispatcherHQ on EC2) send logs here; nothing else on this host is routed.
+      - hostname: logs.kadesingleton.com
+        path: ^/loki/api/v1/push$
+        service: http://loki.logging.svc.cluster.local:3100
+
       # Public: DispatcherHQ API
       - hostname: boatmen.kadesingleton.com
         path: /api
