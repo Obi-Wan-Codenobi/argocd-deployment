@@ -88,8 +88,18 @@ Secrets now come from OpenBao ([kustom-vault](kustom-vault/README.md)).
 - [ ] In Cloudflare DNS, add a record for `recruit.kadesingleton.com` pointing at the
       tunnel (CNAME to `<tunnel id>.cfargotunnel.com`, proxied). Do not put
       Cloudflare Access on it: the page is public.
-- [ ] Fill in name, email, LinkedIn and education in
-      `website/src/lib/recruiter.ts` in portfolio-website.
+- [ ] Give Claude your updated resume. The recruiter page and its PDF are built
+      from the site's resume data, so the new resume replaces the old jobs, projects
+      and skills.
+- [ ] Replace the placeholders in `website/src/lib/recruiter.ts` in
+      portfolio-website before it merges. They would show on a public page:
+  - [ ] Name: currently "Kade Singleton" (a guess from the domain). Jaxon or Kade?
+  - [ ] Email: currently `placeholder@example.com`.
+  - [ ] LinkedIn: currently `https://www.linkedin.com/in/placeholder`.
+  - [ ] Education: currently "Texas A&M University, B.S. Computer Science, 20XX".
+        Give the real degree name and graduation year.
+  - [ ] Employer names: jobs show only title, location and dates. Add company names
+        if you want them shown.
 - [ ] After both merge, check that https://recruit.kadesingleton.com shows the
       resume and that "Download resume" returns the PDF.
 
