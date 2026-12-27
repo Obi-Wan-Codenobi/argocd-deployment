@@ -2,15 +2,16 @@
 
 ## How apps get into the cluster
 
-`root-app.yaml` is the only Application applied by hand, once:
+`kustom-argocd/apps/root.yaml` is the only Application applied by hand, once:
 
 ```
-sudo kubectl apply -n argocd -f https://raw.githubusercontent.com/Obi-Wan-Codenobi/argocd-deployment/main/root-app.yaml
+sudo kubectl apply -n argocd -f https://raw.githubusercontent.com/Obi-Wan-Codenobi/argocd-deployment/main/kustom-argocd/apps/root.yaml
 ```
 
 It creates every Application in any `*/apps/` folder and keeps them in sync with
 `main`. To add something to the cluster, merge a new file into an `apps/` folder.
-Removing a file does not delete the app: delete it in Argo as well.
+Removing a file does not delete the app: delete it in Argo as well. The root app is
+in `kustom-argocd/apps/` too, so it manages itself.
 
 Apps created by hand before the root app (the tunnel, DispatcherHQ, the portfolio,
 ingress-nginx, cert-manager and the CI runner set) are not in git yet and keep
@@ -26,7 +27,7 @@ dump here.
 Details in [kustom-vault](kustom-vault/README.md). Run the `kubectl` steps on the
 server.
 
-- [ ] Apply `root-app.yaml` once (see above). It takes over the three vault apps.
+- [ ] Apply the root app once (see above). It takes over the three vault apps.
 - [x] In Cloudflare Zero Trust, add an Access application for `vault.kadesingleton.com`
       that allows only your email.
 - [ ] Check that `vault.kadesingleton.com` loads. If it shows a 404, restart the tunnel

@@ -9,7 +9,7 @@ k8s events ───────────────────────
 EC2 docker containers ──Alloy──> logs.kadesingleton.com (Cloudflare Access service token)
 ```
 
-Everything is in git, so the root app (`root-app.yaml`) rebuilds it all: Loki, Alloy,
+Everything is in git, so the root app (`kustom-argocd/apps/root.yaml`) rebuilds it all: Loki, Alloy,
 Grafana, the datasource and every dashboard. Grafana keeps no state of its own
 (`persistence: false`); its only secret, the admin login, comes from OpenBao.
 
