@@ -15,6 +15,11 @@ data:
         originRequest:
           noTLSVerify: true
 
+      # Private: OpenBao UI — protect this with Cloudflare Access in the dashboard.
+      # Only the UI is exposed; workloads reach the API inside the cluster.
+      - hostname: vault.kadesingleton.com
+        service: http://openbao.openbao.svc.cluster.local:8200
+
       # Public: DispatcherHQ API
       - hostname: boatmen.kadesingleton.com
         path: /api
