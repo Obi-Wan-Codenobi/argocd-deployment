@@ -39,6 +39,10 @@ data:
       - hostname: boatmen.kadesingleton.com
         service: http://dispatcherhq-client-service.prod-dispatcherhq.svc.cluster.local:80
 
+      # Public: Portfolio recruiter view (same app; it serves /recruiter for this host)
+      - hostname: recruit.kadesingleton.com
+        service: http://portfolio-service.prod.svc.cluster.local:80
+
       # Public: Portfolio
       - hostname: kadesingleton.com
         service: http://portfolio-service.prod.svc.cluster.local:80
