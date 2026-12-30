@@ -3,10 +3,15 @@ set -eu
 
 export BAO_ADDR=http://openbao.openbao.svc.cluster.local:8200
 
-if ! bao status >/dev/null 2>&1; then
-  echo "OpenBao is not initialised or is sealed; nothing to configure yet"
-  exit 0
-fi
+tries=0
+until bao status >/dev/null 2>&1; do
+  tries=$((tries + 1))
+  if [ "$tries" -ge 30 ]; then
+    echo "OpenBao is not initialised, is sealed or cannot be reached after 60s; nothing to configure yet"
+    exit 0
+  fi
+  sleep 2
+done
 
 if [ -n "${BOOTSTRAP_TOKEN:-}" ]; then
   BAO_TOKEN="$BOOTSTRAP_TOKEN"
