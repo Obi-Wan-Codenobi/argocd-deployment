@@ -69,8 +69,8 @@ Secrets never go here. They go in the vault, and each app's `vault.yaml` pulls t
   jobs. Each app has its own login and database ([kustom-databases](kustom-databases/README.md)).
 - `trading-back-testing` pods may only open the connections listed in
   `kustom-trading-back-testing/config/egress.yaml`: Postgres, DNS and public HTTPS for the api and
-  worker, nothing at all for the web app and the strategy sandbox. It has no Ingress on purpose,
-  because traefik would let the home network skip Cloudflare Access.
+  worker, nothing at all for the web app and the strategy sandbox. Do not add
+  an Ingress for it; only the tunnel serves it.
 - CI runners get no Kubernetes token and reach only DNS and the internet: not the vault,
   the cluster API or the home network.
 
@@ -255,7 +255,7 @@ only secrets are typed in, in the vault UI. Until step 7 the site has no address
        (fine-grained tokens cannot read ghcr.io) and an expiry date. In the vault add
        `kv/ns/trading-back-testing/ghcr-pull` with keys `username` (your GitHub user name) and `token`.
 4. [ ] In Cloudflare Zero Trust, add an Access application for `trading.kadesingleton.com` (no
-       path) that allows only your email. Do this before step 7, or the site is public.
+       path) that allows only your email. Do this before step 7.
 5. [ ] In this branch, replace `replace-with-commit-sha` with the full sha from step 1 in
        `kustom-trading-back-testing/config/kustomization.yaml` (twice) and
        `kustom-trading-back-testing/evaluation/kustomization.yaml` (twice). Then
@@ -269,34 +269,36 @@ only secrets are typed in, in the vault UI. Until step 7 the site has no address
        register, sign in, and check that https://trading.kadesingleton.com/api/ready says `ready`.
 9. [ ] Turn on evaluation (below). Until then uploads wait in the queue and there is no market data.
 10. [ ] To deploy each green `main` by itself, as the portfolio does: add the `ARGO_CD_TOKEN` secret
-        (Contents read and write on this repo only) and the variable `DEPLOY_TO_CLUSTER=true` to the
-        trading-back-testing repo. Skip this to keep changing the tags by hand.
+        (a fine-grained token: this repo only, Contents read and write, with an expiry date) and the
+        variable `DEPLOY_TO_CLUSTER=true` to the trading-back-testing repo.
+        Skip this to keep changing the
+        tags by hand.
 
 A rollback to a tag older than the last database migration does not start: `migrate` refuses a
 database newer than its build.
 
-Cloudflare Access also stops API and MCP clients that only send an app token. Options: give each
-one an Access service token (a **Service Auth** policy, sent as `CF-Access-Client-Id` and
-`CF-Access-Client-Secret` next to the app token); add a **Bypass** policy for the path `/api/mcp`, so
-only app tokens protect it; or remove Access when the site should be public. Before the last two,
-add a Cloudflare rate limit on `/api/auth/`.
+API and MCP clients each need an Access service token (a **Service Auth** policy) as well as their
+app token.
 
 #### Turn on evaluation
 
-Uploaded strategies are untrusted Python, so this is your decision. The files are in
-`kustom-trading-back-testing/evaluation/`. The sandbox pod starts every strategy in its own gVisor
-sandbox. It is not privileged, has no network, and gets no secret. It does need Linux capabilities,
-which are harmless only because `hostUsers: false` gives the pod its own user namespace.
+The files are in `kustom-trading-back-testing/evaluation/`. How strategies are isolated is described
+in the app repo's `sandbox/README.md`; approve that design first.
 
 - [ ] Check the server: `kubectl get nodes -o wide` must show Kubernetes 1.33 or newer, containerd 2.0 or
-      newer and kernel 6.3 or newer. On anything older the sandbox pod refuses to start; upgrade
-      k3s instead of removing `hostUsers`.
+      newer and kernel 6.3 or newer. On anything older the sandbox pod does not start;
+      upgrade k3s instead of changing the pod.
 - [ ] In the trading-back-testing repo, run `./scripts/tests/cluster-sandbox.test.sh` on a machine with Docker. It must
       end with `cluster sandbox ok`.
 - [ ] Uncomment `- ../evaluation` in `kustom-trading-back-testing/config/kustomization.yaml`, run the
       test from step 5 again, and merge.
 - [ ] The worker's first start downloads prices from 2018 before it runs. Follow it with
       `kubectl -n trading-back-testing logs deploy/trading-back-testing-worker -c backfill -f`.
+- [ ] Check that the worker can use the sandbox's socket. Both of these must print `660 10001`, and
+      the last command must print nothing:
+      `kubectl -n trading-back-testing exec deploy/trading-back-testing-sandbox -- stat -c '%a %g' /run/sandboxd/sandboxd.sock`,
+      `kubectl -n trading-back-testing exec deploy/trading-back-testing-worker -c worker -- stat -c '%a %g' /run/sandboxd/sandboxd.sock`,
+      `kubectl -n trading-back-testing exec deploy/trading-back-testing-worker -c worker -- /app/worker check`.
 - [ ] Check that all four pods are ready, then upload an example strategy and wait for its result.
 - [ ] Check the network is closed: `kubectl -n trading-back-testing exec deploy/trading-back-testing-sandbox -- wget -T 5 -qO- https://1.1.1.1`
       must fail, and so must the same command with `http://openbao.openbao.svc.cluster.local:8200` in
