@@ -27,10 +27,10 @@ spec:
               app: portfolio-website
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: arena
+              kubernetes.io/metadata.name: trading-back-testing
           podSelector:
             matchLabels:
-              postgres-client: strategy-arena
+              postgres-client: trading-back-testing
         - podSelector:
             matchExpressions:
               - key: app

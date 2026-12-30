@@ -37,11 +37,11 @@ spec:
                 secretKeyRef:
                   name: postgres-app-passwords
                   key: PORTFOLIO_APP_PASSWORD
-            - name: ARENA_APP_PASSWORD
+            - name: TRADING_BACK_TESTING_APP_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: postgres-app-passwords
-                  key: ARENA_APP_PASSWORD
+                  key: TRADING_BACK_TESTING_APP_PASSWORD
           volumeMounts:
             - name: scripts
               mountPath: /scripts

@@ -36,11 +36,11 @@ check("that rule opens only TCP 5432", rule["ports"] == [{ "protocol" => "TCP", 
 expected_peers = [
   { "namespaceSelector" => { "matchLabels" => { "kubernetes.io/metadata.name" => "prod" } },
     "podSelector" => { "matchLabels" => { "app" => "portfolio-website" } } },
-  { "namespaceSelector" => { "matchLabels" => { "kubernetes.io/metadata.name" => "arena" } },
-    "podSelector" => { "matchLabels" => { "postgres-client" => "strategy-arena" } } },
+  { "namespaceSelector" => { "matchLabels" => { "kubernetes.io/metadata.name" => "trading-back-testing" } },
+    "podSelector" => { "matchLabels" => { "postgres-client" => "trading-back-testing" } } },
   { "podSelector" => { "matchExpressions" => [{ "key" => "app", "operator" => "In", "values" => %w[postgres-setup postgres-backup] }] } }
 ]
-check("only portfolio pods, labelled arena pods and the setup and backup jobs may connect", rule["from"] == expected_peers)
+check("only portfolio pods, labelled trading-back-testing pods and the setup and backup jobs may connect", rule["from"] == expected_peers)
 check("no other policy in databases allows ingress", (policies - [deny, allow]).empty?)
 
 sts = db.find { |d| d["kind"] == "StatefulSet" && d.dig("metadata", "name") == "postgres" }
@@ -63,10 +63,10 @@ web = prod.find { |d| d["kind"] == "Deployment" && d.dig("metadata", "name") == 
 check("the portfolio pods carry app=portfolio-website", web && web.dig("spec", "template", "metadata", "labels", "app") == "portfolio-website")
 check("the old portfolio-db is gone from prod", prod.none? { |d| d.dig("metadata", "name") == "portfolio-db" })
 
-arena = render("kustom-arena/config")
-arena_policy = arena.find { |d| d["kind"] == "NetworkPolicy" }
-check("arena allows ingress only from itself, kube-system and the tunnel",
-      arena_policy && arena_policy.dig("spec", "ingress") == prod.find { |d| d["kind"] == "NetworkPolicy" }.dig("spec", "ingress"))
+trading = render("kustom-trading-back-testing/config")
+trading_policy = trading.find { |d| d["kind"] == "NetworkPolicy" }
+check("trading-back-testing allows ingress only from itself, kube-system and the tunnel",
+      trading_policy && trading_policy.dig("spec", "ingress") == prod.find { |d| d["kind"] == "NetworkPolicy" }.dig("spec", "ingress"))
 
 puts
 puts "passed=#{$pass} failed=#{$fail}"
