@@ -215,9 +215,9 @@ inside a URL) and never reuse one. Run the `kubectl` steps on the server.
       Reloader restarts the site by itself once `portfolio-secrets` has the new `DATABASE_URL`.
 - [ ] Delete the old database's volume (it held nothing to keep; Argo does not delete
       volumes): `kubectl -n prod delete pvc data-portfolio-db-0`.
-- [ ] After 03:15 UTC check the first backup, or run one now:
-      `kubectl -n databases create job --from=cronjob/postgres-backup backup-now`, then
-      `kubectl -n databases logs job/backup-now`.
+- [ ] Pick somewhere off the machine for database backups, then turn them back on: uncomment
+      `backup.yaml` and the `postgres-backup` ConfigMap in
+      `kustom-databases/server/kustomization.yaml`.
 
 Trade-offs: both apps share one server's CPU, memory, disk and connection limit, and the admin
 password exposes both, so treat `kv/ns/databases/postgres-admin` as the crown jewel. Traffic
@@ -293,10 +293,8 @@ Pods read the secret when they start; Reloader restarts them when `portfolio-sec
 
 The database is the shared Postgres in the `databases` namespace
 ([kustom-databases](kustom-databases/README.md)). The site connects as `portfolio_app` with
-the `DATABASE_URL` from the vault. Backups run nightly (7 kept); to take a copy now:
-```
-kubectl -n databases create job --from=cronjob/postgres-backup backup-now
-```
+the `DATABASE_URL` from the vault. Backups are paused until there is somewhere off the
+machine to keep them (see `kustom-databases/server/kustomization.yaml`).
 
 To move to a hosted Postgres later, restore a dump there and change `DATABASE_URL`; the site
 restarts by itself.

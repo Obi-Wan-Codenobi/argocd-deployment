@@ -83,7 +83,8 @@ first (`ALTER ROLE pgadmin PASSWORD ...`), then in the vault.
 
 ## Restore
 
-Dumps are on the `postgres-backups` volume. Start a pod in `databases` with the label
+Backups are paused: `backup.yaml` is commented out in `server/kustomization.yaml` until there
+is somewhere off the machine to copy dumps to. Once on, dumps are on the `postgres-backups` volume. Start a pod in `databases` with the label
 `app=postgres-setup` that mounts the claim, then run
 `pg_restore --clean --if-exists --no-owner --role=portfolio_app -d portfolio /backups/<file>.dump`
 (or `trading_back_testing` / `trading_back_testing_app`). Copy dumps off the machine now and then.
