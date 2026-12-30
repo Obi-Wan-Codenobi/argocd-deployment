@@ -1,0 +1,162 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trading-back-testing-worker
+  labels:
+    app: trading-back-testing-worker
+  annotations:
+    reloader.stakater.com/auto: "true"
+spec:
+  replicas: 1
+  # Two workers must never write the market data at once.
+  strategy:
+    type: Recreate
+  # The first start downloads price history from 2018, before the worker runs.
+  progressDeadlineSeconds: 7200
+  selector:
+    matchLabels:
+      app: trading-back-testing-worker
+  template:
+    metadata:
+      labels:
+        app: trading-back-testing-worker
+        postgres-client: trading-back-testing
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 75
+      imagePullSecrets:
+        - name: ghcr-pull
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: migrate
+          image: ghcr.io/obi-wan-codenobi/trading-back-testing/worker
+          command: ["/app/migrate", "up"]
+          env:
+            - name: DB_HOST
+              valueFrom: { secretKeyRef: { name: trading-back-testing-secrets, key: DB_HOST } }
+            - name: DB_PORT
+              valueFrom: { secretKeyRef: { name: trading-back-testing-secrets, key: DB_PORT } }
+            - name: DB_USER
+              valueFrom: { secretKeyRef: { name: trading-back-testing-secrets, key: DB_USER } }
+            - name: DB_PASS
+              valueFrom: { secretKeyRef: { name: trading-back-testing-secrets, key: DB_PASS } }
+            - name: DB_NAME
+              valueFrom: { secretKeyRef: { name: trading-back-testing-secrets, key: DB_NAME } }
+            - name: DB_SSLMODE
+              valueFrom: { secretKeyRef: { name: trading-back-testing-secrets, key: DB_SSLMODE } }
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              memory: "256Mi"
+        # Later starts only fetch what is missing. If Binance is down, bars that
+        # are already stored and valid are enough to start.
+        - name: backfill
+          image: ghcr.io/obi-wan-codenobi/trading-back-testing/worker
+          command:
+            - sh
+            - -c
+            - >-
+              /app/ingest backfill --symbols all --tf 1d,1h --from 2018-01-01 --workers 2
+              || /app/ingest verify --symbols all --tf 1d,1h
+          env:
+            - name: DATA_DIR
+              value: /data
+            - name: MARKET_DATA
+              value: binance
+            - name: GOMEMLIMIT
+              value: 400MiB
+          securityContext: *locked
+          volumeMounts:
+            - name: market-data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              memory: "512Mi"
+      containers:
+        # Its scheduler tops up the hourly and daily bars after each close, so
+        # there is no CronJob for market data.
+        - name: worker
+          image: ghcr.io/obi-wan-codenobi/trading-back-testing/worker
+          env:
+            - name: DB_HOST
+              valueFrom: { secretKeyRef: { name: trading-back-testing-secrets, key: DB_HOST } }
+            - name: DB_PORT
+              valueFrom: { secretKeyRef: { name: trading-back-testing-secrets, key: DB_PORT } }
+            - name: DB_USER
+              valueFrom: { secretKeyRef: { name: trading-back-testing-secrets, key: DB_USER } }
+            - name: DB_PASS
+              valueFrom: { secretKeyRef: { name: trading-back-testing-secrets, key: DB_PASS } }
+            - name: DB_NAME
+              valueFrom: { secretKeyRef: { name: trading-back-testing-secrets, key: DB_NAME } }
+            - name: DB_SSLMODE
+              valueFrom: { secretKeyRef: { name: trading-back-testing-secrets, key: DB_SSLMODE } }
+            - name: DB_MAX_CONNS
+              value: "5"
+            - name: DB_MIN_CONNS
+              value: "1"
+            - name: DATA_DIR
+              value: /data
+            - name: MARKET_DATA
+              value: binance
+            - name: RUNNER
+              value: sandboxd
+            - name: SANDBOXD_SOCKET
+              value: /run/sandboxd/sandboxd.sock
+            # Must not exceed SANDBOXD_MAX_CONCURRENT: a busy sandbox costs a retry.
+            - name: WORKER_CONCURRENCY
+              value: "1"
+            - name: PUBLIC_BASE_URL
+              value: https://trading.kadesingleton.com
+            - name: GOMEMLIMIT
+              value: 850MiB
+          securityContext: *locked
+          # Not ready while the sandbox pod is down. Jobs are leased in the
+          # database, so a dead worker needs no liveness probe to be recovered.
+          readinessProbe:
+            exec:
+              command: ["/app/worker", "check"]
+            periodSeconds: 15
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: market-data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+            - name: sandboxd-socket
+              mountPath: /run/sandboxd
+              readOnly: true
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              memory: "1Gi"
+      volumes:
+        - name: market-data
+          persistentVolumeClaim:
+            claimName: market-data
+        - name: sandboxd-socket
+          persistentVolumeClaim:
+            claimName: sandboxd-socket
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi

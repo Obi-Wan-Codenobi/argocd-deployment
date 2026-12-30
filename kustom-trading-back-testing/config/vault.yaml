@@ -49,3 +49,26 @@ spec:
   dataFrom:
     - extract:
         key: ns/trading-back-testing/trading-back-testing-secrets
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: ghcr-pull
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  refreshInterval: 5m
+  secretStoreRef:
+    name: openbao
+    kind: SecretStore
+  target:
+    name: ghcr-pull
+    creationPolicy: Owner
+    template:
+      type: kubernetes.io/dockerconfigjson
+      engineVersion: v2
+      data:
+        .dockerconfigjson: '{"auths":{"ghcr.io":{"auth":"{{ printf "%s:%s" (.username | trim) (.token | trim) | b64enc }}"}}}'
+  dataFrom:
+    - extract:
+        key: ns/trading-back-testing/ghcr-pull

@@ -30,7 +30,7 @@ Every app running in the cluster has a file here:
 | `kustom-dispatcherhq/apps/` | `dev-dispatcherhq-api`, `dispatcherhq-client` |
 | `kustom-portfolio-website/apps/` | `portfolio-website-prod` |
 | `kustom-databases/apps/` | `databases` (shared Postgres for the portfolio site and trading-back-testing) |
-| `kustom-trading-back-testing/apps/` | `trading-back-testing` (trading-back-testing's namespace, vault secret and network policy) |
+| `kustom-trading-back-testing/apps/` | `trading-back-testing` (its api, web app, vault secrets and network policies; the worker and strategy sandbox in `evaluation/` are off until approved) |
 
 `argocd` syncs only when you press Sync, so you can read the diff
 first. Every other app syncs on its own and retries a failed sync forever (30s, doubling,
@@ -47,7 +47,7 @@ Nothing below needs `kubectl`:
 | A new namespace's SecretStore says the vault role does not allow it | The `openbao-config` CronJob re-applies roles and policies every 5 minutes, besides the PostSync job on each change |
 | The vault was unreachable when `openbao-config` ran | The job exits non-zero and retries; the CronJob runs again within 5 minutes |
 | A vault value is added or changed | ExternalSecrets re-read the vault every 5 minutes; SecretStores re-check the vault every minute |
-| A pod started before its secret existed or changed | Reloader restarts `portfolio-website`, `dispatcherhq-api` and `grafana` when their Secret is created or changes |
+| A pod started before its secret existed or changed | Reloader restarts `portfolio-website`, `dispatcherhq-api`, `grafana` and the trading-back-testing pods when their Secret is created or changes |
 | A database password changes in the vault, or Postgres starts late | The `postgres-setup` CronJob creates or updates roles, databases and passwords every 5 minutes |
 | A resource or Application is removed from git | Argo prunes it, except in `openbao` (prune off to protect the vault) and `argocd` (manual) |
 | A sync hook cannot finish (for example its Secret is missing) | Every hook Job has `activeDeadlineSeconds`, so it fails, the sync ends and Argo retries; the database setup is not a hook at all |
@@ -67,6 +67,10 @@ Secrets never go here. They go in the vault, and each app's `vault.yaml` pulls t
 - The shared Postgres in `databases` accepts port 5432 only from the portfolio pods in `prod`,
   pods labelled `postgres-client=trading-back-testing` in `trading-back-testing`, and its own setup and backup
   jobs. Each app has its own login and database ([kustom-databases](kustom-databases/README.md)).
+- `trading-back-testing` pods may only open the connections listed in
+  `kustom-trading-back-testing/config/egress.yaml`: Postgres, DNS and public HTTPS for the api and
+  worker, nothing at all for the web app and the strategy sandbox. Do not add
+  an Ingress for it; only the tunnel serves it.
 - CI runners get no Kubernetes token and reach only DNS and the internet: not the vault,
   the cluster API or the home network.
 
@@ -234,6 +238,71 @@ inside a URL) and never reuse one. Run the `kubectl` steps on the server.
 Trade-offs: both apps share one server's CPU, memory, disk and connection limit, and the admin
 password exposes both, so treat `kv/ns/databases/postgres-admin` as the crown jewel. Traffic
 inside the cluster is not encrypted (`sslmode=disable`).
+
+### Launch trading-back-testing
+
+Do these in order. The shared Postgres steps above come first. Nothing is pasted into Argo;
+only secrets are typed in, in the vault UI. Until step 7 the site has no address.
+
+1. [ ] Merge the app's deployment branch in the trading-back-testing repo, with its workflow
+       change, and wait for its main CI workflow to pass on `main`. It pushes `api`, `web`, `worker`,
+       `sandbox` and `sandboxd` to `ghcr.io/obi-wan-codenobi/trading-back-testing/`, tagged with the
+       commit sha. The repo variable `NEXT_PUBLIC_API_HOST` must not be set.
+2. [ ] In the vault, open `kv/ns/trading-back-testing/trading-back-testing-secrets` and add
+       `JWT_SECRET` next to `DB_PASS`, using the output of `openssl rand -hex 32`. It must be at least
+       32 bytes, or the api refuses to start. Changing it later signs everyone out.
+3. [ ] On GitHub create a **classic** personal access token with only the `read:packages` scope
+       (fine-grained tokens cannot read ghcr.io) and an expiry date. In the vault add
+       `kv/ns/trading-back-testing/ghcr-pull` with keys `username` (your GitHub user name) and `token`.
+4. [ ] In Cloudflare Zero Trust, add an Access application for `trading.kadesingleton.com` (no
+       path) that allows only your email. Do this before step 7.
+5. [ ] In this branch, replace `replace-with-commit-sha` with the full sha from step 1 in
+       `kustom-trading-back-testing/config/kustomization.yaml` (twice) and
+       `kustom-trading-back-testing/evaluation/kustomization.yaml` (twice). Then
+       `python3 kustom-trading-back-testing/tests/test_workloads.py --ready` must pass.
+6. [ ] Merge this repo's PR. Check that `kubectl -n trading-back-testing get externalsecret,pods` shows
+       both ExternalSecrets `SecretSynced` and the api and web pods ready. The api pod runs the
+       database migrations before it starts; `kubectl -n trading-back-testing logs deploy/trading-back-testing-api -c migrate`
+       ends with `state: up-to-date`.
+7. [ ] In Cloudflare DNS, add a proxied CNAME `trading` to `<tunnel id>.cfargotunnel.com`.
+8. [ ] In a private window, https://trading.kadesingleton.com asks for the Access login. After it,
+       register, sign in, and check that https://trading.kadesingleton.com/api/ready says `ready`.
+9. [ ] Turn on evaluation (below). Until then uploads wait in the queue and there is no market data.
+10. [ ] To deploy each green `main` by itself, as the portfolio does: add the `ARGO_CD_TOKEN` secret
+        (a fine-grained token: this repo only, Contents read and write, with an expiry date) and the
+        variable `DEPLOY_TO_CLUSTER=true` to the trading-back-testing repo.
+        Skip this to keep changing the
+        tags by hand.
+
+A rollback to a tag older than the last database migration does not start: `migrate` refuses a
+database newer than its build.
+
+API and MCP clients each need an Access service token (a **Service Auth** policy) as well as their
+app token.
+
+#### Turn on evaluation
+
+The files are in `kustom-trading-back-testing/evaluation/`. How strategies are isolated is described
+in the app repo's `sandbox/README.md`; approve that design first.
+
+- [ ] Check the server: `kubectl get nodes -o wide` must show Kubernetes 1.33 or newer, containerd 2.0 or
+      newer and kernel 6.3 or newer. On anything older the sandbox pod does not start;
+      upgrade k3s instead of changing the pod.
+- [ ] In the trading-back-testing repo, run `./scripts/tests/cluster-sandbox.test.sh` on a machine with Docker. It must
+      end with `cluster sandbox ok`.
+- [ ] Uncomment `- ../evaluation` in `kustom-trading-back-testing/config/kustomization.yaml`, run the
+      test from step 5 again, and merge.
+- [ ] The worker's first start downloads prices from 2018 before it runs. Follow it with
+      `kubectl -n trading-back-testing logs deploy/trading-back-testing-worker -c backfill -f`.
+- [ ] Check that the worker can use the sandbox's socket. Both of these must print `660 10001`, and
+      the last command must print nothing:
+      `kubectl -n trading-back-testing exec deploy/trading-back-testing-sandbox -- stat -c '%a %g' /run/sandboxd/sandboxd.sock`,
+      `kubectl -n trading-back-testing exec deploy/trading-back-testing-worker -c worker -- stat -c '%a %g' /run/sandboxd/sandboxd.sock`,
+      `kubectl -n trading-back-testing exec deploy/trading-back-testing-worker -c worker -- /app/worker check`.
+- [ ] Check that all four pods are ready, then upload an example strategy and wait for its result.
+- [ ] Check the network is closed: `kubectl -n trading-back-testing exec deploy/trading-back-testing-sandbox -- wget -T 5 -qO- https://1.1.1.1`
+      must fail, and so must the same command with `http://openbao.openbao.svc.cluster.local:8200` in
+      `deploy/trading-back-testing-worker -c worker`.
 
 ### Turn on the portfolio studio
 

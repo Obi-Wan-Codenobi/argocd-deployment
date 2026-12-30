@@ -20,7 +20,7 @@ committed here: every password comes from the vault.
 | `tests/test_networkpolicy.py` | Renders the manifests and checks the NetworkPolicy peers, labels and image pin (needs kubectl and PyYAML) |
 
 The trading-back-testing side is `kustom-trading-back-testing/` (namespace `trading-back-testing`, ExternalSecret `trading-back-testing-secrets`,
-same-namespace/tunnel/traefik ingress policy).
+same-namespace/tunnel/traefik ingress policy). Its api keeps at most 10 connections and its worker 5.
 
 ## Vault entries
 
@@ -46,9 +46,8 @@ Each app password is written twice on purpose: a namespace can read only its own
 4. NetworkPolicy: port 5432 accepts only pods labelled `app=portfolio-website` in `prod`, pods
    labelled `postgres-client=trading-back-testing` in `trading-back-testing`, and the setup and backup pods
    (`app=postgres-setup`, `app=postgres-backup`) in `databases`. Postgres cannot see a pod's
-   identity in `pg_hba`, so this layer limits who may even try a password. When trading-back-testing's
-   Deployments are added to `kustom-trading-back-testing`, give the pods that use the database the label
-   `postgres-client: trading-back-testing`.
+   identity in `pg_hba`, so this layer limits who may even try a password. The
+   trading-back-testing api and worker pods carry that label; its web and sandbox pods must not.
 
 Limits: role and database names are visible to every login (`pg_roles`, `pg_database`); no TLS in
 the cluster (`sslmode=disable`); the backup volume sits on the same disk as the data; both apps
@@ -95,6 +94,7 @@ is somewhere off the machine to copy dumps to. Once on, dumps are on the `postgr
 bash kustom-databases/tests/isolation.test.sh
 python3 kustom-databases/tests/test_networkpolicy.py   # needs kubectl and: pip install pyyaml
 python3 kustom-ci-runner/tests/test_listener_refresh.py
+python3 kustom-trading-back-testing/tests/test_workloads.py
 ```
 
 The first starts `trading-argocd-pg` (plus a network and volume with that prefix), runs the setup
