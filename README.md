@@ -26,7 +26,9 @@ Every app running in the cluster has a file here:
 | `kustom-portfolio-website/apps/` | `portfolio-website-prod` |
 
 `argocd` and `arc-runner-set-ci` sync only when you press Sync, so you can read the diff
-first. `kustom-infrastructure/ingres-nginx/` is unused: traefik is the ingress controller.
+first. Every other app syncs on its own and retries a failed sync for about an hour, so
+an app that needs a CRD from another app catches up once that CRD exists.
+`kustom-infrastructure/ingres-nginx/` is unused: traefik is the ingress controller.
 
 Secrets never go here. They go in the vault, and each app's `vault.yaml` pulls them in.
 
@@ -54,14 +56,14 @@ server.
 - [x] Install `kustom-vault/apps/openbao-config-app.yaml`. When
       `kubectl -n openbao get jobs` shows the bootstrap job complete, delete the
       token: `kubectl -n openbao delete secret openbao-bootstrap-token`.
-- [ ] Sign in at https://vault.kadesingleton.com with the root token. Add
+- [x] Sign in at https://vault.kadesingleton.com with the root token. Add
       `kv/ns/dev-dispatcherhq/dispatcherhq-secrets` with the same keys as today's
       manual `dispatcherhq-secrets` Secret.
-- [ ] Delete each old manual Secret once its vault copy exists, so External Secrets
+- [x] Delete each old manual Secret once its vault copy exists, so External Secrets
       can own it: `kubectl -n dev-dispatcherhq delete secret dispatcherhq-secrets`.
       Then check that `kubectl -n dev-dispatcherhq get externalsecret` shows `SecretSynced`.
-- [ ] Back up the unseal key and the `openbao` data volume. Losing either loses
-      every secret.
+- [x] Back up the unseal key (on the USB drive).
+- [ ] Back up the `openbao` data volume. Losing it loses every secret.
 - [ ] Optional, for agents: write `kv/catalog` (alias: description, no values) and put
       low-trust agent secrets under `kv/sa/agents-lowtrust/<serviceaccount>/`.
 
@@ -162,6 +164,12 @@ Everything except the tunnel token comes from OpenBao. See `kustom-vault/README.
 layout, how to add a secret and how agents read them. Put values in the vault UI at
 https://vault.kadesingleton.com; the `ExternalSecret` in each overlay syncs them into the
 namespace.
+
+After changing a value, the `ExternalSecret` picks it up within its `refreshInterval` (1h).
+To skip the wait, then restart the pods so they read it:
+
+    kubectl annotate externalsecret <name> -n <ns> force-sync=$(date +%s) --overwrite
+    kubectl rollout restart deployment -n <ns>
 
 ### portfolio-website notes
 
