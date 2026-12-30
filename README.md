@@ -43,8 +43,6 @@ server.
 - [ ] Apply the root app once (see above). It takes over the three vault apps.
 - [x] In Cloudflare Zero Trust, add an Access application for `vault.kadesingleton.com`
       that allows only your email.
-- [ ] Check that `vault.kadesingleton.com` loads. If it shows a 404, restart the tunnel
-      once: `kubectl -n cloudflare-tunnel rollout restart deployment/cloudflared`.
 - [x] Create the unseal key, copy it somewhere offline, then delete the local file:
       `kubectl create namespace openbao`, then
       `head -c 32 /dev/urandom > key && kubectl -n openbao create secret generic openbao-unseal-key --from-file=key=./key`.
