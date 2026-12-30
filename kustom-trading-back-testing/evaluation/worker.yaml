@@ -133,8 +133,9 @@ spec:
           # database, so a dead worker needs no liveness probe to be recovered.
           readinessProbe:
             exec:
-              command: ["test", "-S", "/run/sandboxd/sandboxd.sock"]
+              command: ["/app/worker", "check"]
             periodSeconds: 15
+            timeoutSeconds: 5
           volumeMounts:
             - name: market-data
               mountPath: /data

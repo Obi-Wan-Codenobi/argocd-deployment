@@ -148,6 +148,9 @@ def main():
     check("one evaluation at a time on both sides", env(f"{APP}-worker").get("WORKER_CONCURRENCY") == env(f"{APP}-sandbox").get("SANDBOXD_MAX_CONCURRENT") == "1")
     check("only the sandbox can write the socket volume", all(m.get("readOnly") is True for m in workloads[f"{APP}-worker"]["spec"]["template"]["spec"]["containers"][0]["volumeMounts"] if m["name"] == "sandboxd-socket"))
 
+    probe = dig(workloads[f"{APP}-worker"]["spec"]["template"]["spec"]["containers"][0], "readinessProbe", "exec", "command")
+    check("the worker is ready only while the sandbox answers", probe == ["/app/worker", "check"])
+
     pull = next((d for d in docs if d["kind"] == "ExternalSecret" and d["metadata"]["name"] == "ghcr-pull"), None)
     check("the registry token comes from the vault", dig(pull, "spec", "target", "template", "type") == "kubernetes.io/dockerconfigjson")
     check("no Secret is committed", not [d for d in docs if d["kind"] == "Secret"])
@@ -159,7 +162,7 @@ def main():
     check("the tunnel sends /api/ to the api, then the rest to the web app", [r.get("path") for r in routes] == ["^/api/", None] and [m and m.group(1) for m in targets] == [f"{APP}-api", f"{APP}-web"])
     check("the tunnel points at services that exist", all(m and (m.group(1), int(m.group(2))) in services for m in targets))
 
-    tags = {c["image"].rpartition(":")[2] for d in config if d["kind"] == "Deployment" for c in d["spec"]["template"]["spec"]["containers"] + (d["spec"]["template"]["spec"].get("initContainers") or [])}
+    tags = {c["image"].rpartition(":")[2] for d in docs if d["kind"] == "Deployment" for c in d["spec"]["template"]["spec"]["containers"] + (d["spec"]["template"]["spec"].get("initContainers") or [])}
     if ready:
         check("ready to merge: one real commit sha on every image", len(tags) == 1 and PLACEHOLDER not in tags)
     elif PLACEHOLDER in tags:

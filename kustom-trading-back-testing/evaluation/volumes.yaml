@@ -11,7 +11,9 @@ spec:
       storage: 5Gi
 ---
 # Holds one unix socket, so the worker can reach the sandbox pod, which has no
-# network. Both pods run on the volume's node.
+# network. Both pods run on the volume's node. Files keep their on-disk owner
+# across the sandbox pod's user namespace, so group 10001 is the same in both:
+# https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
