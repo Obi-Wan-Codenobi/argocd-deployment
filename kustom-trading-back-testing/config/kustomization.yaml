@@ -5,4 +5,15 @@ namespace: trading-back-testing
 
 resources:
   - networkpolicy.yaml
+  - egress.yaml
   - vault.yaml
+  - api.yaml
+  - web.yaml
+  # Runs uploaded strategies. Off until the sandbox design is approved (README, "Turn on evaluation").
+  # - ../evaluation
+
+images:
+  - name: ghcr.io/obi-wan-codenobi/trading-back-testing/api
+    newTag: "replace-with-commit-sha"
+  - name: ghcr.io/obi-wan-codenobi/trading-back-testing/web
+    newTag: "replace-with-commit-sha"

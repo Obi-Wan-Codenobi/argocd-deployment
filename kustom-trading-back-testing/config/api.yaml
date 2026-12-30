@@ -1,0 +1,114 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: trading-back-testing-api
+  labels:
+    app: trading-back-testing-api
+spec:
+  type: ClusterIP
+  selector:
+    app: trading-back-testing-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trading-back-testing-api
+  labels:
+    app: trading-back-testing-api
+  annotations:
+    reloader.stakater.com/auto: "true"
+spec:
+  replicas: 1
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: trading-back-testing-api
+  template:
+    metadata:
+      labels:
+        app: trading-back-testing-api
+        postgres-client: trading-back-testing
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: ghcr-pull
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Finishes before the new api starts, while the old one keeps serving. An
+        # advisory lock makes it safe next to the worker's copy.
+        - name: migrate
+          image: ghcr.io/obi-wan-codenobi/trading-back-testing/api
+          command: ["/app/migrate", "up"]
+          envFrom:
+            - secretRef:
+                name: trading-back-testing-secrets
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              memory: "256Mi"
+      containers:
+        - name: api
+          image: ghcr.io/obi-wan-codenobi/trading-back-testing/api
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - secretRef:
+                name: trading-back-testing-secrets
+          env:
+            - name: SECURE_COOKIE
+              value: "true"
+            # Cloudflare appends the visitor's address to X-Forwarded-For and the
+            # api reads the last entry, so a forged header is ignored.
+            - name: TRUST_PROXY
+              value: "true"
+            # Every signed-in request also checks its session in the database.
+            - name: DB_MAX_CONNS
+              value: "10"
+            - name: DB_MIN_CONNS
+              value: "1"
+          securityContext: *locked
+          startupProbe:
+            httpGet:
+              path: /api/hb
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /api/ready
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/hb
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              memory: "256Mi"
