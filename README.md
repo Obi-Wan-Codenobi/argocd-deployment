@@ -13,9 +13,22 @@ It creates every Application in any `*/apps/` folder and keeps them in sync with
 Removing a file does not delete the app: delete it in Argo as well. The root app is
 in `kustom-argocd/apps/` too, so it manages itself.
 
-Apps created by hand before the root app (the tunnel, DispatcherHQ, the portfolio,
-ingress-nginx, cert-manager and the CI runner set) are not in git yet and keep
-running as they are.
+Every app running in the cluster has a file here:
+
+| Folder | Apps |
+|---|---|
+| `kustom-argocd/apps/` | `root`, `argocd` (Argo CD itself, v3.1.8) |
+| `kustom-infrastructure/apps/` | `cert-manager`, `cloud-flare-tunnel` |
+| `kustom-vault/apps/` | `openbao`, `external-secrets`, `openbao-config` |
+| `kustom-logging/apps/` | `loki`, `alloy`, `grafana`, `logging-config` |
+| `kustom-ci-runner/apps/` | `arc-controller`, `arc-runner-set-ci`, `arc-runner-config` |
+| `kustom-dispatcherhq/apps/` | `dev-dispatcherhq-api`, `dispatcherhq-client` |
+| `kustom-portfolio-website/apps/` | `portfolio-website-prod` |
+
+`argocd` and `arc-runner-set-ci` sync only when you press Sync, so you can read the diff
+first. `kustom-infrastructure/ingres-nginx/` is unused: traefik is the ingress controller.
+
+Secrets never go here. They go in the vault, and each app's `vault.yaml` pulls them in.
 
 ## To do
 
@@ -81,8 +94,17 @@ Details in [kustom-logging](kustom-logging/README.md). Needs the vault first.
 
 ### CI runners
 
-- [ ] Allow 2 runners: `kubectl -n argocd patch application arc-runner-set-ci --type json -p '[{"op":"add","path":"/spec/source/helm/parameters/-","value":{"name":"maxRunners","value":"2"}}]'`,
-      then sync the app in Argo. Run two jobs at once and check `kubectl top nodes`
+- [ ] Before applying the root app, put the runner's GitHub token in the vault: path
+      `ns/arc-runners/github-token`, key `github_token`, value the same fine-grained token
+      the runner uses today. The root app replaces the runner app's settings with the
+      git version, which reads the token from the vault instead.
+- [ ] After applying the root app, check `kubectl -n arc-runners get externalsecret`
+      shows `SecretSynced`, then press Sync on `arc-runner-set-ci` and run a CI job.
+- [ ] Press Sync on `argocd` after reading its diff. It should show no changes to the
+      running pods.
+
+- [ ] Allow 2 runners: change `maxRunners` in `kustom-ci-runner/apps/arc-runner-set-ci.yaml`,
+      merge, then press Sync. Run two jobs at once and check `kubectl top nodes`
       stays under about 85% memory.
 - [ ] Make the runner token cover `claude-mono-repo` too. Its jobs sit queued with no
       runner while the token only covers DispatcherHQ.

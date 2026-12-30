@@ -1,20 +1,18 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: arc-runner-limits
+  name: dispatcherhq-client
   namespace: argocd
 spec:
   project: default
   source:
     repoURL: https://github.com/Obi-Wan-Codenobi/argocd-deployment.git
-    targetRevision: main
-    path: kustom-ci-runner/limits
+    targetRevision: HEAD
+    path: kustom-dispatcherhq/website/overlays/dev
   destination:
     server: https://kubernetes.default.svc
-    namespace: arc-runners
+    namespace: prod-dispatcherhq
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
-    syncOptions:
-      - CreateNamespace=true
