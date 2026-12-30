@@ -32,6 +32,15 @@ ingress:
   - hostname: boatmen.kadesingleton.com
     service: http://dispatcherhq-client-service.prod-dispatcherhq.svc.cluster.local:80
 
+  # Private: trading-back-testing API and MCP — protect this host with Cloudflare Access
+  - hostname: trading.kadesingleton.com
+    path: ^/api/
+    service: http://trading-back-testing-api.trading-back-testing.svc.cluster.local:80
+
+  # Private: trading-back-testing website, same Access application
+  - hostname: trading.kadesingleton.com
+    service: http://trading-back-testing-web.trading-back-testing.svc.cluster.local:80
+
   # Public: Portfolio recruiter view (same app; it serves /recruiter for this host)
   - hostname: recruit.kadesingleton.com
     service: http://portfolio-service.prod.svc.cluster.local:80
