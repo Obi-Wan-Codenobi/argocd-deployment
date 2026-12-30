@@ -17,7 +17,7 @@ committed here: every password comes from the vault.
 | `server/networkpolicy.yaml` | Default deny ingress; port 5432 open only to the pods listed below |
 | `server/vault.yaml` | SecretStore and ExternalSecrets for `kv/ns/databases/postgres-admin` and `kv/ns/databases/app-passwords` |
 | `tests/isolation.test.sh` | Throwaway Docker Postgres test of pg_hba, roles, privileges and backups (needs docker) |
-| `tests/networkpolicy.test.rb` | Renders the manifests and checks the NetworkPolicy peers, labels and image pin (needs kubectl and ruby) |
+| `tests/test_networkpolicy.py` | Renders the manifests and checks the NetworkPolicy peers, labels and image pin (needs kubectl and PyYAML) |
 
 The trading-back-testing side is `kustom-trading-back-testing/` (namespace `trading-back-testing`, ExternalSecret `trading-back-testing-secrets`,
 same-namespace/tunnel/traefik ingress policy).
@@ -93,7 +93,8 @@ is somewhere off the machine to copy dumps to. Once on, dumps are on the `postgr
 
 ```
 bash kustom-databases/tests/isolation.test.sh
-ruby kustom-databases/tests/networkpolicy.test.rb
+python3 kustom-databases/tests/test_networkpolicy.py   # needs kubectl and: pip install pyyaml
+python3 kustom-ci-runner/tests/test_listener_refresh.py
 ```
 
 The first starts `trading-argocd-pg` (plus a network and volume with that prefix), runs the setup
