@@ -26,7 +26,7 @@ Every app running in the cluster has a file here:
 | `kustom-infrastructure/apps/` | `cert-manager`, `cloud-flare-tunnel`, `reloader` (restarts pods when their vault secret changes) |
 | `kustom-vault/apps/` | `openbao`, `external-secrets`, `openbao-config` |
 | `kustom-logging/apps/` | `loki`, `alloy`, `grafana`, `logging-config` |
-| `kustom-ci-runner/apps/` | `arc-controller`, `arc-runner-set-ci` (DispatcherHQ), `arc-runner-set-claude-mono-repo`, `arc-runner-set-trading-back-testing`, `arc-runner-set-argocd-deployment`, `arc-runner-config` |
+| `kustom-ci-runner/apps/` | `arc-controller`, `arc-runner-set-ci` (DispatcherHQ), `arc-runner-set-claude-mono-repo`, `arc-runner-set-trading-back-testing`, `arc-runner-set-argocd-deployment`, `arc-runner-config`, `arc-listener-refresh` |
 | `kustom-dispatcherhq/apps/` | `dev-dispatcherhq-api`, `dispatcherhq-client` |
 | `kustom-portfolio-website/apps/` | `portfolio-website-prod` |
 | `kustom-databases/apps/` | `databases` (shared Postgres for the portfolio site and trading-back-testing) |
@@ -159,6 +159,17 @@ Details in [kustom-logging](kustom-logging/README.md). Needs the vault first.
       label, so two sets sharing one overwrite each other.
 - [ ] Press Sync on `argocd` after reading its diff. It should show no changes to the
       running pods.
+- [ ] Later: a Discord alert when a CI job has been queued for more than 15 minutes (a small
+      CronJob that posts to the existing webhook), so stuck runners are noticed quickly.
+- [ ] Later: resource monitoring and alerting for the server (CPU, memory, swap, disk, pod
+      restarts, pods stuck Pending), with dashboards in Grafana and alerts to Discord.
+
+Rotating the runner's GitHub token: store the new token in the vault as a new version and
+nothing else. The secret syncs within 5 minutes, and `arc-listener-refresh` nudges every
+listener every 5 minutes so the runner controller rewrites its copy of the token and restarts
+it. The controller does not watch secrets, so without the nudge a rotated token leaves the
+listeners on the old one for hours. The nudge can only get, list and patch
+`autoscalinglisteners` in `arc-systems`; it cannot read any secret.
 
 - [x] Allow 2 runners: change `maxRunners` in `kustom-ci-runner/apps/arc-runner-set-ci.yaml`,
       merge. Run two jobs at once and check `kubectl top nodes`
