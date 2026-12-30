@@ -9,6 +9,8 @@ spec:
   replicas: 2
   template:
     metadata:
+      annotations:
+        kadesingleton.com/restarted-at: "2026-12-30"
       labels:
         app: portfolio-website 
     spec:
