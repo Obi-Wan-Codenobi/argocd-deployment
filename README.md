@@ -161,6 +161,8 @@ Details in [kustom-logging](kustom-logging/README.md). Needs the vault first.
       running pods.
 - [ ] Later: a Discord alert when a CI job has been queued for more than 15 minutes (a small
       CronJob that posts to the existing webhook), so stuck runners are noticed quickly.
+- [ ] Later: resource monitoring and alerting for the server (CPU, memory, swap, disk, pod
+      restarts, pods stuck Pending), with dashboards in Grafana and alerts to Discord.
 
 Rotating the runner's GitHub token: store the new token in the vault as a new version and
 nothing else. The secret syncs within 5 minutes, and `arc-listener-refresh` nudges every
