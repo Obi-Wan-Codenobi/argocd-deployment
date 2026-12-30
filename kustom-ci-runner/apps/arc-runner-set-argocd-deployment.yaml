@@ -1,0 +1,50 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: arc-runner-set-argocd-deployment
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: ghcr.io/actions/actions-runner-controller-charts
+    chart: gha-runner-scale-set
+    targetRevision: 0.15.1
+    helm:
+      releaseName: ci-argocd-deployment
+      values: |
+        githubConfigUrl: https://github.com/Obi-Wan-Codenobi/argocd-deployment
+        runnerScaleSetName: ci
+        githubConfigSecret: arc-runner-github-token
+        minRunners: 0
+        maxRunners: 1
+        containerMode:
+          type: dind
+        template:
+          spec:
+            automountServiceAccountToken: false
+            containers:
+              - name: runner
+                image: ghcr.io/actions/actions-runner:2.339.0
+                command: ["/home/runner/run.sh"]
+                resources:
+                  requests:
+                    cpu: "1"
+                    memory: 2Gi
+                  limits:
+                    cpu: "2"
+                    memory: 4Gi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: arc-runners
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m

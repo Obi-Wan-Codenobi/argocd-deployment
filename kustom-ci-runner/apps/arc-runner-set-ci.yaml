@@ -15,7 +15,7 @@ spec:
         githubConfigUrl: https://github.com/Obi-Wan-Codenobi/DispatcherHQ
         githubConfigSecret: arc-runner-github-token
         minRunners: 0
-        maxRunners: 1
+        maxRunners: 2
         containerMode:
           type: dind
         template:
@@ -36,5 +36,14 @@ spec:
     server: https://kubernetes.default.svc
     namespace: arc-runners
   syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
     syncOptions:
       - CreateNamespace=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m

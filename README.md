@@ -24,11 +24,11 @@ Every app running in the cluster has a file here:
 | `kustom-infrastructure/apps/` | `cert-manager`, `cloud-flare-tunnel` |
 | `kustom-vault/apps/` | `openbao`, `external-secrets`, `openbao-config` |
 | `kustom-logging/apps/` | `loki`, `alloy`, `grafana`, `logging-config` |
-| `kustom-ci-runner/apps/` | `arc-controller`, `arc-runner-set-ci` (DispatcherHQ), `arc-runner-set-claude-mono-repo`, `arc-runner-config` |
+| `kustom-ci-runner/apps/` | `arc-controller`, `arc-runner-set-ci` (DispatcherHQ), `arc-runner-set-claude-mono-repo`, `arc-runner-set-trading-back-testing`, `arc-runner-set-argocd-deployment`, `arc-runner-config` |
 | `kustom-dispatcherhq/apps/` | `dev-dispatcherhq-api`, `dispatcherhq-client` |
 | `kustom-portfolio-website/apps/` | `portfolio-website-prod` |
 
-`argocd` and the two runner sets sync only when you press Sync, so you can read the diff
+`argocd` syncs only when you press Sync, so you can read the diff
 first. Every other app syncs on its own and retries a failed sync for about an hour, so
 an app that needs a CRD from another app catches up once that CRD exists.
 `kustom-infrastructure/ingres-nginx/` is unused: traefik is the ingress controller.
@@ -124,15 +124,18 @@ Details in [kustom-logging](kustom-logging/README.md). Needs the vault first.
       git version, which reads the token from the vault instead.
 - [x] Add `claude-mono-repo` to the token's repository access (Administration read and
       write). It is the same token, so the vault value does not change.
-- [ ] After applying the root app, check `kubectl -n arc-runners get externalsecret`
-      shows `SecretSynced`, then press Sync on `arc-runner-set-ci` and
-      `arc-runner-set-claude-mono-repo` and run a CI job in each repo. The runners only
-      reach the internet, so a job that needs something on the home network fails.
+- [ ] Check `kubectl -n arc-runners get externalsecret` shows `SecretSynced` and
+      `kubectl -n arc-runners get autoscalingrunnersets` lists one set per repo, then run a
+      CI job in each repo. The runner sets sync on their own. The runners only reach the
+      internet, so a job that needs something on the home network fails.
+- [ ] Add a repo: copy `kustom-ci-runner/apps/arc-runner-set-claude-mono-repo.yaml`, change
+      the name, `releaseName` and `githubConfigUrl`, make sure the token covers the repo, and
+      set the repo variable `CI_RUNNER` to `ci`.
 - [ ] Press Sync on `argocd` after reading its diff. It should show no changes to the
       running pods.
 
-- [ ] Allow 2 runners: change `maxRunners` in `kustom-ci-runner/apps/arc-runner-set-ci.yaml`,
-      merge, then press Sync. Run two jobs at once and check `kubectl top nodes`
+- [x] Allow 2 runners: change `maxRunners` in `kustom-ci-runner/apps/arc-runner-set-ci.yaml`,
+      merge. Run two jobs at once and check `kubectl top nodes`
       stays under about 85% memory.
 
 ### Turn on the portfolio studio
