@@ -52,6 +52,8 @@ directly must be added there too. Agents in the `agents-lowtrust` namespace use
 
 ## Adding things
 
+- A shared database: apps never read `kv/ns/databases/`. Put each app's database password in
+  its own namespace path too (see `kustom-databases/README.md`).
 - New workload namespace: add it to the `workload` line in `config/roles.txt`, add a
   `vault.yaml` (ServiceAccount `vault-reader`, SecretStore, ExternalSecret) to its overlay.
 - New agent or runner group: add a line to `config/roles.txt` with the policies it gets.

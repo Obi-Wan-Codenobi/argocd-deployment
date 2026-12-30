@@ -7,7 +7,6 @@ resources:
   - networkpolicy.yaml
   - ../../base
   - ingress.yaml
-  - database.yaml
   - vault.yaml
 images:
   - name: kodenobi/portfolio-website
