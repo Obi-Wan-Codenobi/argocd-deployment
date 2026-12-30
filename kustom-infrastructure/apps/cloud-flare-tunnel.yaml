@@ -1,18 +1,22 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: logging
+  name: cloud-flare-tunnel
   namespace: argocd
 spec:
   project: default
   source:
     repoURL: https://github.com/Obi-Wan-Codenobi/argocd-deployment.git
     targetRevision: main
-    path: kustom-logging/apps
+    path: kustom-infrastructure/cloudflare-tunnel/overlays/prod
   destination:
     server: https://kubernetes.default.svc
     namespace: argocd
   syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
+    automated: {}
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m

@@ -1,0 +1,4 @@
+resources:
+  - limitrange.yaml
+  - networkpolicy.yaml
+  - vault.yaml

@@ -1,20 +1,23 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: arc-runner-limits
+  name: cert-manager
   namespace: argocd
 spec:
   project: default
   source:
     repoURL: https://github.com/Obi-Wan-Codenobi/argocd-deployment.git
     targetRevision: main
-    path: kustom-ci-runner/limits
+    path: kustom-infrastructure/cert-manager/overlays/prod
   destination:
     server: https://kubernetes.default.svc
-    namespace: arc-runners
+    namespace: prod
   syncPolicy:
     automated:
       prune: true
-      selfHeal: true
-    syncOptions:
-      - CreateNamespace=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m

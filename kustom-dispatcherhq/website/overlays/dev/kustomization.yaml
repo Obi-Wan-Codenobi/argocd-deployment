@@ -4,6 +4,7 @@ namespace: prod-dispatcherhq
 patches:
   - path: deployment-patch.yaml
 resources:
+  - networkpolicy.yaml
   - ../../base
   - ingress.yaml
 images:

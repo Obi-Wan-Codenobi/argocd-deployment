@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: apps-root
+  source:
+    repoURL: https://github.com/Obi-Wan-Codenobi/argocd-deployment.git
+    targetRevision: main
+    path: .
+    directory:
+      recurse: true
+      include: "kustom-*/apps/*.yaml"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m

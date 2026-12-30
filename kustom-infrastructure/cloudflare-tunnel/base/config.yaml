@@ -1,0 +1,44 @@
+no-autoupdate: true
+metrics: 0.0.0.0:2000
+
+ingress:
+  # Private: ArgoCD — protect this with Cloudflare Access in the dashboard
+  - hostname: argocd.kadesingleton.com
+    service: https://argocd-server.argocd.svc.cluster.local:443
+    originRequest:
+      noTLSVerify: true
+
+  # Private: OpenBao UI and API (the UI calls /v1) — protect this with Cloudflare Access.
+  # Workloads reach the API inside the cluster, not through here.
+  - hostname: vault.kadesingleton.com
+    service: http://openbao.openbao.svc.cluster.local:8200
+
+  # Private: Grafana — protect this with Cloudflare Access in the dashboard
+  - hostname: grafana.kadesingleton.com
+    service: http://grafana.logging.svc.cluster.local:80
+
+  # Private: Loki push only — protect this with a Cloudflare Access service token.
+  # Remote hosts (DispatcherHQ on EC2) send logs here; nothing else on this host is routed.
+  - hostname: logs.kadesingleton.com
+    path: ^/loki/api/v1/push$
+    service: http://loki.logging.svc.cluster.local:3100
+
+  # Public: DispatcherHQ API
+  - hostname: boatmen.kadesingleton.com
+    path: /api
+    service: http://dispatcherhq-api-service.dev-dispatcherhq.svc.cluster.local:80
+
+  # Public: DispatcherHQ website
+  - hostname: boatmen.kadesingleton.com
+    service: http://dispatcherhq-client-service.prod-dispatcherhq.svc.cluster.local:80
+
+  # Public: Portfolio recruiter view (same app; it serves /recruiter for this host)
+  - hostname: recruit.kadesingleton.com
+    service: http://portfolio-service.prod.svc.cluster.local:80
+
+  # Public: Portfolio
+  - hostname: kadesingleton.com
+    service: http://portfolio-service.prod.svc.cluster.local:80
+
+  # Catch-all required by cloudflared
+  - service: http_status:404

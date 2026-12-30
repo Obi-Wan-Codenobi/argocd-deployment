@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: apps-root
+  namespace: argocd
+spec:
+  description: The root app only. It may create Applications and AppProjects in argocd and nothing else.
+  sourceRepos:
+    - https://github.com/Obi-Wan-Codenobi/argocd-deployment.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: argocd
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: argoproj.io
+      kind: Application
+    - group: argoproj.io
+      kind: AppProject

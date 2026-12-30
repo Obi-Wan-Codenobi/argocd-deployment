@@ -1,5 +1,52 @@
 # argocd-deployment
 
+## How apps get into the cluster
+
+`kustom-argocd/apps/root.yaml` and its project are the only things applied by hand, once:
+
+```
+sudo kubectl apply -n argocd \
+  -f https://raw.githubusercontent.com/Obi-Wan-Codenobi/argocd-deployment/main/kustom-argocd/apps/apps-root-project.yaml \
+  -f https://raw.githubusercontent.com/Obi-Wan-Codenobi/argocd-deployment/main/kustom-argocd/apps/root.yaml
+```
+
+It creates every Application in any `kustom-*/apps/` folder and keeps them in sync with
+`main`. Its project, `apps-root`, lets it create only Applications and AppProjects, and
+the `check-apps` workflow fails a PR that puts anything else in an `apps/` folder. To add something to the cluster, merge a new file into an `apps/` folder.
+Removing a file does not delete the app: delete it in Argo as well. The root app is
+in `kustom-argocd/apps/` too, so it manages itself.
+
+Every app running in the cluster has a file here:
+
+| Folder | Apps |
+|---|---|
+| `kustom-argocd/apps/` | `root` and its project `apps-root`, `argocd` (Argo CD itself, v3.1.8, from the committed `kustom-argocd/install/install.yaml`) |
+| `kustom-infrastructure/apps/` | `cert-manager`, `cloud-flare-tunnel` |
+| `kustom-vault/apps/` | `openbao`, `external-secrets`, `openbao-config` |
+| `kustom-logging/apps/` | `loki`, `alloy`, `grafana`, `logging-config` |
+| `kustom-ci-runner/apps/` | `arc-controller`, `arc-runner-set-ci` (DispatcherHQ), `arc-runner-set-claude-mono-repo`, `arc-runner-config` |
+| `kustom-dispatcherhq/apps/` | `dev-dispatcherhq-api`, `dispatcherhq-client` |
+| `kustom-portfolio-website/apps/` | `portfolio-website-prod` |
+
+`argocd` and the two runner sets sync only when you press Sync, so you can read the diff
+first. Every other app syncs on its own and retries a failed sync for about an hour, so
+an app that needs a CRD from another app catches up once that CRD exists.
+`kustom-infrastructure/ingres-nginx/` is unused: traefik is the ingress controller.
+
+Secrets never go here. They go in the vault, and each app's `vault.yaml` pulls them in.
+
+### Isolation
+
+- Each app reads only its own namespace's vault path (`kv/ns/<namespace>/`), read-only,
+  through External Secrets. No app can write to the vault or read another app's path.
+- Only `external-secrets`, `cloudflare-tunnel`, `agents`, `agents-lowtrust` and `openbao`
+  itself can reach the vault (`kustom-vault/config/networkpolicy.yaml`).
+- App namespaces (`prod`, `prod-dispatcherhq`, `dev-dispatcherhq`, `logging`) accept
+  traffic only from themselves, the tunnel and traefik. An app that must call another
+  namespace needs that namespace added to the target's `networkpolicy.yaml`.
+- CI runners get no Kubernetes token and reach only DNS and the internet: not the vault,
+  the cluster API or the home network.
+
 ## To do
 
 This repo is public. Never commit a secret, a filled-in `.env` file or a database
@@ -10,28 +57,28 @@ dump here.
 Details in [kustom-vault](kustom-vault/README.md). Run the `kubectl` steps on the
 server.
 
-- [ ] In Cloudflare Zero Trust, add an Access application for `vault.kadesingleton.com`
-      that allows only your email. Check that the hostname has a DNS record pointing
-      at the tunnel.
-- [ ] Create the unseal key, copy it somewhere offline, then delete the local file:
+- [ ] Apply the root app once (see above). It takes over the three vault apps.
+- [x] In Cloudflare Zero Trust, add an Access application for `vault.kadesingleton.com`
+      that allows only your email.
+- [x] Create the unseal key, copy it somewhere offline, then delete the local file:
       `kubectl create namespace openbao`, then
       `head -c 32 /dev/urandom > key && kubectl -n openbao create secret generic openbao-unseal-key --from-file=key=./key`.
-- [ ] In Argo, paste and sync `kustom-vault/apps/openbao-app.yaml` and
+- [x] Install `kustom-vault/apps/openbao-app.yaml` and
       `kustom-vault/apps/external-secrets-app.yaml`.
-- [ ] Initialise: `kubectl -n openbao exec -it openbao-0 -- bao operator init`. Save the
+- [x] Initialise: `kubectl -n openbao exec -it openbao-0 -- bao operator init`. Save the
       recovery keys and root token in your password manager.
-- [ ] `kubectl -n openbao create secret generic openbao-bootstrap-token --from-literal=token=<root token>`
-- [ ] In Argo, paste and sync `kustom-vault/apps/openbao-config-app.yaml`. When
+- [x] `kubectl -n openbao create secret generic openbao-bootstrap-token --from-literal=token=<root token>`
+- [x] Install `kustom-vault/apps/openbao-config-app.yaml`. When
       `kubectl -n openbao get jobs` shows the bootstrap job complete, delete the
       token: `kubectl -n openbao delete secret openbao-bootstrap-token`.
-- [ ] Sign in at https://vault.kadesingleton.com with the root token. Add
+- [x] Sign in at https://vault.kadesingleton.com with the root token. Add
       `kv/ns/dev-dispatcherhq/dispatcherhq-secrets` with the same keys as today's
       manual `dispatcherhq-secrets` Secret.
-- [ ] Delete each old manual Secret once its vault copy exists, so External Secrets
+- [x] Delete each old manual Secret once its vault copy exists, so External Secrets
       can own it: `kubectl -n dev-dispatcherhq delete secret dispatcherhq-secrets`.
       Then check that `kubectl -n dev-dispatcherhq get externalsecret` shows `SecretSynced`.
-- [ ] Back up the unseal key and the `openbao` data volume. Losing either loses
-      every secret.
+- [x] Back up the unseal key offline.
+- [ ] Back up the `openbao` data volume. Losing it loses every secret.
 - [ ] Optional, for agents: write `kv/catalog` (alias: description, no values) and put
       low-trust agent secrets under `kv/sa/agents-lowtrust/<serviceaccount>/`.
 
@@ -47,8 +94,8 @@ Details in [kustom-logging](kustom-logging/README.md). Needs the vault first.
       and secret. Add an Access application for `logs.kadesingleton.com` with one
       policy: action **Service Auth**, include that service token.
 - [ ] Check that `grafana` and `logs` have DNS records pointing at the tunnel.
-- [ ] In Argo, paste and sync `kustom-logging/logging-app.yaml`. It creates the other
-      four apps.
+- [ ] Nothing to paste: the root app creates the four logging apps. Grafana stays
+      not ready until `kv/ns/logging/grafana-admin` exists.
 - [ ] Check: `kubectl -n logging get pods` shows loki, grafana and alloy running, and
       https://grafana.kadesingleton.com shows the Platform and Portfolio dashboards
       with data.
@@ -60,13 +107,33 @@ Details in [kustom-logging](kustom-logging/README.md). Needs the vault first.
 - [ ] Check: the "DispatcherHQ prod (EC2)" dashboard shows api, webapp and nginx
       lines after the next deploy.
 
+### Security
+
+- [ ] Put Cloudflare Access in front of `argocd.kadesingleton.com` and
+      `grafana.kadesingleton.com` too, like the vault: both are admin logins.
+- [ ] Turn on "Do not allow bypassing the above settings" for `main` only if a second
+      person can approve PRs; you cannot approve your own.
+- [ ] Later: TLS between workloads and the vault, and a personal vault login instead of
+      the root token.
+
 ### CI runners
 
-- [ ] Allow 2 runners: `kubectl -n argocd patch application arc-runner-set-ci --type json -p '[{"op":"add","path":"/spec/source/helm/parameters/-","value":{"name":"maxRunners","value":"2"}}]'`,
-      then sync the app in Argo. Run two jobs at once and check `kubectl top nodes`
+- [x] Before applying the root app, put the runner's GitHub token in the vault: path
+      `ns/arc-runners/github-token`, key `github_token`, value the same fine-grained token
+      the runner uses today. The root app replaces the runner app's settings with the
+      git version, which reads the token from the vault instead.
+- [x] Add `claude-mono-repo` to the token's repository access (Administration read and
+      write). It is the same token, so the vault value does not change.
+- [ ] After applying the root app, check `kubectl -n arc-runners get externalsecret`
+      shows `SecretSynced`, then press Sync on `arc-runner-set-ci` and
+      `arc-runner-set-claude-mono-repo` and run a CI job in each repo. The runners only
+      reach the internet, so a job that needs something on the home network fails.
+- [ ] Press Sync on `argocd` after reading its diff. It should show no changes to the
+      running pods.
+
+- [ ] Allow 2 runners: change `maxRunners` in `kustom-ci-runner/apps/arc-runner-set-ci.yaml`,
+      merge, then press Sync. Run two jobs at once and check `kubectl top nodes`
       stays under about 85% memory.
-- [ ] Make the runner token cover `claude-mono-repo` too. Its jobs sit queued with no
-      runner while the token only covers DispatcherHQ.
 
 ### Turn on the portfolio studio
 
@@ -123,6 +190,12 @@ Everything except the tunnel token comes from OpenBao. See `kustom-vault/README.
 layout, how to add a secret and how agents read them. Put values in the vault UI at
 https://vault.kadesingleton.com; the `ExternalSecret` in each overlay syncs them into the
 namespace.
+
+After changing a value, the `ExternalSecret` picks it up within its `refreshInterval` (1h).
+To skip the wait, then restart the pods so they read it:
+
+    kubectl annotate externalsecret <name> -n <ns> force-sync=$(date +%s) --overwrite
+    kubectl rollout restart deployment -n <ns>
 
 ### portfolio-website notes
 
