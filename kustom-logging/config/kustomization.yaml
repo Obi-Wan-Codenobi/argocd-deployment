@@ -3,6 +3,7 @@ kind: Kustomization
 namespace: logging
 
 resources:
+  - networkpolicy.yaml
   - vault.yaml
 
 generatorOptions:

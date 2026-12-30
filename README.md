@@ -2,14 +2,17 @@
 
 ## How apps get into the cluster
 
-`kustom-argocd/apps/root.yaml` is the only Application applied by hand, once:
+`kustom-argocd/apps/root.yaml` and its project are the only things applied by hand, once:
 
 ```
-sudo kubectl apply -n argocd -f https://raw.githubusercontent.com/Obi-Wan-Codenobi/argocd-deployment/main/kustom-argocd/apps/root.yaml
+sudo kubectl apply -n argocd \
+  -f https://raw.githubusercontent.com/Obi-Wan-Codenobi/argocd-deployment/main/kustom-argocd/apps/apps-root-project.yaml \
+  -f https://raw.githubusercontent.com/Obi-Wan-Codenobi/argocd-deployment/main/kustom-argocd/apps/root.yaml
 ```
 
-It creates every Application in any `*/apps/` folder and keeps them in sync with
-`main`. To add something to the cluster, merge a new file into an `apps/` folder.
+It creates every Application in any `kustom-*/apps/` folder and keeps them in sync with
+`main`. Its project, `apps-root`, lets it create only Applications and AppProjects, and
+the `check-apps` workflow fails a PR that puts anything else in an `apps/` folder. To add something to the cluster, merge a new file into an `apps/` folder.
 Removing a file does not delete the app: delete it in Argo as well. The root app is
 in `kustom-argocd/apps/` too, so it manages itself.
 
@@ -17,20 +20,32 @@ Every app running in the cluster has a file here:
 
 | Folder | Apps |
 |---|---|
-| `kustom-argocd/apps/` | `root`, `argocd` (Argo CD itself, v3.1.8) |
+| `kustom-argocd/apps/` | `root` and its project `apps-root`, `argocd` (Argo CD itself, v3.1.8, from the committed `kustom-argocd/install/install.yaml`) |
 | `kustom-infrastructure/apps/` | `cert-manager`, `cloud-flare-tunnel` |
 | `kustom-vault/apps/` | `openbao`, `external-secrets`, `openbao-config` |
 | `kustom-logging/apps/` | `loki`, `alloy`, `grafana`, `logging-config` |
-| `kustom-ci-runner/apps/` | `arc-controller`, `arc-runner-set-ci`, `arc-runner-config` |
+| `kustom-ci-runner/apps/` | `arc-controller`, `arc-runner-set-ci` (DispatcherHQ), `arc-runner-set-claude-mono-repo`, `arc-runner-config` |
 | `kustom-dispatcherhq/apps/` | `dev-dispatcherhq-api`, `dispatcherhq-client` |
 | `kustom-portfolio-website/apps/` | `portfolio-website-prod` |
 
-`argocd` and `arc-runner-set-ci` sync only when you press Sync, so you can read the diff
+`argocd` and the two runner sets sync only when you press Sync, so you can read the diff
 first. Every other app syncs on its own and retries a failed sync for about an hour, so
 an app that needs a CRD from another app catches up once that CRD exists.
 `kustom-infrastructure/ingres-nginx/` is unused: traefik is the ingress controller.
 
 Secrets never go here. They go in the vault, and each app's `vault.yaml` pulls them in.
+
+### Isolation
+
+- Each app reads only its own namespace's vault path (`kv/ns/<namespace>/`), read-only,
+  through External Secrets. No app can write to the vault or read another app's path.
+- Only `external-secrets`, `cloudflare-tunnel`, `agents`, `agents-lowtrust` and `openbao`
+  itself can reach the vault (`kustom-vault/config/networkpolicy.yaml`).
+- App namespaces (`prod`, `prod-dispatcherhq`, `dev-dispatcherhq`, `logging`) accept
+  traffic only from themselves, the tunnel and traefik. An app that must call another
+  namespace needs that namespace added to the target's `networkpolicy.yaml`.
+- CI runners get no Kubernetes token and reach only DNS and the internet: not the vault,
+  the cluster API or the home network.
 
 ## To do
 
@@ -62,7 +77,7 @@ server.
 - [x] Delete each old manual Secret once its vault copy exists, so External Secrets
       can own it: `kubectl -n dev-dispatcherhq delete secret dispatcherhq-secrets`.
       Then check that `kubectl -n dev-dispatcherhq get externalsecret` shows `SecretSynced`.
-- [x] Back up the unseal key (on the USB drive).
+- [x] Back up the unseal key offline.
 - [ ] Back up the `openbao` data volume. Losing it loses every secret.
 - [ ] Optional, for agents: write `kv/catalog` (alias: description, no values) and put
       low-trust agent secrets under `kv/sa/agents-lowtrust/<serviceaccount>/`.
@@ -92,22 +107,33 @@ Details in [kustom-logging](kustom-logging/README.md). Needs the vault first.
 - [ ] Check: the "DispatcherHQ prod (EC2)" dashboard shows api, webapp and nginx
       lines after the next deploy.
 
+### Security
+
+- [ ] Put Cloudflare Access in front of `argocd.kadesingleton.com` and
+      `grafana.kadesingleton.com` too, like the vault: both are admin logins.
+- [ ] Turn on "Do not allow bypassing the above settings" for `main` only if a second
+      person can approve PRs; you cannot approve your own.
+- [ ] Later: TLS between workloads and the vault, and a personal vault login instead of
+      the root token.
+
 ### CI runners
 
-- [ ] Before applying the root app, put the runner's GitHub token in the vault: path
+- [x] Before applying the root app, put the runner's GitHub token in the vault: path
       `ns/arc-runners/github-token`, key `github_token`, value the same fine-grained token
       the runner uses today. The root app replaces the runner app's settings with the
       git version, which reads the token from the vault instead.
+- [ ] Add `claude-mono-repo` to the token's repository access (Administration read and
+      write). It is the same token, so the vault value does not change.
 - [ ] After applying the root app, check `kubectl -n arc-runners get externalsecret`
-      shows `SecretSynced`, then press Sync on `arc-runner-set-ci` and run a CI job.
+      shows `SecretSynced`, then press Sync on `arc-runner-set-ci` and
+      `arc-runner-set-claude-mono-repo` and run a CI job in each repo. The runners only
+      reach the internet, so a job that needs something on the home network fails.
 - [ ] Press Sync on `argocd` after reading its diff. It should show no changes to the
       running pods.
 
 - [ ] Allow 2 runners: change `maxRunners` in `kustom-ci-runner/apps/arc-runner-set-ci.yaml`,
       merge, then press Sync. Run two jobs at once and check `kubectl top nodes`
       stays under about 85% memory.
-- [ ] Make the runner token cover `claude-mono-repo` too. Its jobs sit queued with no
-      runner while the token only covers DispatcherHQ.
 
 ### Turn on the portfolio studio
 

@@ -8,8 +8,8 @@ ingress:
     originRequest:
       noTLSVerify: true
 
-  # Private: OpenBao UI — protect this with Cloudflare Access in the dashboard.
-  # Only the UI is exposed; workloads reach the API inside the cluster.
+  # Private: OpenBao UI and API (the UI calls /v1) — protect this with Cloudflare Access.
+  # Workloads reach the API inside the cluster, not through here.
   - hostname: vault.kadesingleton.com
     service: http://openbao.openbao.svc.cluster.local:8200
 

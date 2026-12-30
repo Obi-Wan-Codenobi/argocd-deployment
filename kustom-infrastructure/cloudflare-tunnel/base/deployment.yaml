@@ -31,8 +31,6 @@ spec:
             - --config
             - /etc/cloudflared/config.yaml
             - run
-            - --token
-            - $(TUNNEL_TOKEN)
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

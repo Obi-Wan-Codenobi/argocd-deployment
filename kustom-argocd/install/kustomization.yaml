@@ -3,5 +3,7 @@ kind: Kustomization
 
 namespace: argocd
 
+# Argo CD v3.1.8, commit becb020064fe9be5381bf6e5818ff8587ca8f377, manifests/install.yaml.
+# To upgrade, replace install.yaml with the new release's file and review the diff.
 resources:
-  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.1.8/manifests/install.yaml
+  - install.yaml

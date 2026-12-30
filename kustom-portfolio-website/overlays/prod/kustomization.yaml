@@ -4,6 +4,7 @@ namespace: prod
 patches:
   - path: deployment-patch.yaml
 resources:
+  - networkpolicy.yaml
   - ../../base
   - ingress.yaml
   - database.yaml

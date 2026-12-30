@@ -7,7 +7,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/Obi-Wan-Codenobi/argocd-deployment.git
-    targetRevision: HEAD
+    targetRevision: main
     path: kustom-dispatcherhq/website/overlays/dev
   destination:
     server: https://kubernetes.default.svc

@@ -4,14 +4,14 @@ metadata:
   name: root
   namespace: argocd
 spec:
-  project: default
+  project: apps-root
   source:
     repoURL: https://github.com/Obi-Wan-Codenobi/argocd-deployment.git
     targetRevision: main
     path: .
     directory:
       recurse: true
-      include: "*/apps/*.yaml"
+      include: "kustom-*/apps/*.yaml"
   destination:
     server: https://kubernetes.default.svc
     namespace: argocd

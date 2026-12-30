@@ -33,8 +33,8 @@ Each secret is one entry holding key/value pairs (for example `STUDIO_PASSWORD`,
 
 ## How agents and runners use it
 
-Pods in `agents` and `arc-runners` log in with their ServiceAccount token (Kubernetes auth), so
-nothing is stored for them.
+Pods in `agents` log in with their ServiceAccount token (Kubernetes auth), so nothing is
+stored for them.
 
 ```
 bao write -field=token auth/kubernetes/login role=agent jwt=@/var/run/secrets/kubernetes.io/serviceaccount/token
@@ -43,7 +43,11 @@ bao kv get kv/catalog             # what each alias is for
 bao kv get kv/ns/agents/<name>    # a value they are allowed to read
 ```
 
-Use `role=ci-runner` in `arc-runners`. Agents in the `agents-lowtrust` namespace use
+CI runners never talk to the vault. The `ci-runner` role only accepts the `vault-reader`
+ServiceAccount that External Secrets uses to copy the runner token into `arc-runners`, and
+`config/networkpolicy.yaml` only lets `external-secrets`, `cloudflare-tunnel`, `agents`,
+`agents-lowtrust` and `openbao` itself reach the vault. A new namespace whose pods log in
+directly must be added there too. Agents in the `agents-lowtrust` namespace use
 `role=agent-lowtrust` and only see `kv/sa/agents-lowtrust/<their serviceaccount>/`. `BAO_ADDR` is `http://openbao.openbao.svc.cluster.local:8200`.
 
 ## Adding things
