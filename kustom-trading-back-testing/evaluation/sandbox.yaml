@@ -1,0 +1,99 @@
+# Runs uploaded strategies, one at a time, each in its own gVisor sandbox. The
+# pod has no network, no secret, no database access and no service account token.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trading-back-testing-sandbox
+  labels:
+    app: trading-back-testing-sandbox
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: trading-back-testing-sandbox
+  template:
+    metadata:
+      labels:
+        app: trading-back-testing-sandbox
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # Root and the capabilities below exist only inside the pod's own user
+      # namespace; on the node they belong to an unprivileged user. sandboxd
+      # refuses to start if the cluster ignored this field (Kubernetes < 1.33).
+      hostUsers: false
+      imagePullSecrets:
+        - name: ghcr-pull
+      securityContext:
+        runAsUser: 0
+        runAsGroup: 0
+        # The default profiles forbid pivot_root and mount, which gVisor needs to
+        # build a sandbox. It then puts its own, tighter filter on itself.
+        seccompProfile:
+          type: Unconfined
+        appArmorProfile:
+          type: Unconfined
+      containers:
+        - name: sandboxd
+          image: ghcr.io/obi-wan-codenobi/trading-back-testing/sandboxd
+          env:
+            - name: SANDBOXD_SOCKET
+              value: /run/sandboxd/sandboxd.sock
+            - name: SANDBOXD_SOCKET_GROUP
+              value: app
+            - name: SANDBOXD_MAX_CONCURRENT
+              value: "1"
+            - name: SANDBOXD_MEMORY
+              value: 1g
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+              add:
+                - SYS_ADMIN
+                - SYS_CHROOT
+                - SYS_PTRACE
+                - SETUID
+                - SETGID
+                - SETPCAP
+                - SETFCAP
+                - CHOWN
+                - DAC_OVERRIDE
+                - DAC_READ_SEARCH
+                - FOWNER
+                - FSETID
+          readinessProbe:
+            exec:
+              command: ["/app/sandboxd", "check"]
+            periodSeconds: 15
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["/app/sandboxd", "check"]
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
+          volumeMounts:
+            - name: sandboxd-socket
+              mountPath: /run/sandboxd
+            - name: tmp
+              mountPath: /tmp
+          # 1Gi for the strategy, 256Mi for its /tmp and the rest for gVisor.
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "1"
+              memory: "1536Mi"
+      volumes:
+        - name: sandboxd-socket
+          persistentVolumeClaim:
+            claimName: sandboxd-socket
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

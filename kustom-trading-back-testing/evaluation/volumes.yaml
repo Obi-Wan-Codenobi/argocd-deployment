@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: market-data
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 5Gi
+---
+# Holds one unix socket, so the worker can reach the sandbox pod, which has no
+# network. Both pods run on the volume's node.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sandboxd-socket
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 8Mi
