@@ -13,7 +13,6 @@ spec:
       releaseName: ci-claude-mono-repo
       values: |
         githubConfigUrl: https://github.com/Obi-Wan-Codenobi/claude-mono-repo
-        runnerScaleSetName: ci
         githubConfigSecret: arc-runner-github-token
         controllerServiceAccount:
           namespace: arc-systems

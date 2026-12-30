@@ -13,7 +13,6 @@ spec:
       releaseName: ci-argocd-deployment
       values: |
         githubConfigUrl: https://github.com/Obi-Wan-Codenobi/argocd-deployment
-        runnerScaleSetName: ci
         githubConfigSecret: arc-runner-github-token
         controllerServiceAccount:
           namespace: arc-systems
