@@ -122,7 +122,7 @@ Details in [kustom-logging](kustom-logging/README.md). Needs the vault first.
       `ns/arc-runners/github-token`, key `github_token`, value the same fine-grained token
       the runner uses today. The root app replaces the runner app's settings with the
       git version, which reads the token from the vault instead.
-- [ ] Add `claude-mono-repo` to the token's repository access (Administration read and
+- [x] Add `claude-mono-repo` to the token's repository access (Administration read and
       write). It is the same token, so the vault value does not change.
 - [ ] After applying the root app, check `kubectl -n arc-runners get externalsecret`
       shows `SecretSynced`, then press Sync on `arc-runner-set-ci` and
