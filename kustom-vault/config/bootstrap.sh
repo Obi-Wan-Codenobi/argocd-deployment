@@ -4,22 +4,37 @@ set -eu
 export BAO_ADDR=http://openbao.openbao.svc.cluster.local:8200
 
 tries=0
-until bao status >/dev/null 2>&1; do
+while :; do
+  status=0
+  bao status >/dev/null 2>&1 || status=$?
+  [ "$status" -eq 1 ] || break
   tries=$((tries + 1))
   if [ "$tries" -ge 30 ]; then
-    echo "OpenBao is not initialised, is sealed or cannot be reached after 60s; nothing to configure yet"
-    exit 0
+    echo "OpenBao cannot be reached after 60s" >&2
+    exit 1
   fi
   sleep 2
 done
+
+if [ "$status" -ne 0 ]; then
+  echo "OpenBao is not initialised or is sealed; nothing to configure yet"
+  exit 0
+fi
 
 if [ -n "${BOOTSTRAP_TOKEN:-}" ]; then
   BAO_TOKEN="$BOOTSTRAP_TOKEN"
 else
   jwt=$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)
   if ! BAO_TOKEN=$(bao write -field=token auth/kubernetes/login role=bootstrap jwt="$jwt" 2>/dev/null); then
-    echo "No bootstrap token and the bootstrap role does not exist yet; nothing to configure"
-    exit 0
+    reason=$(bao write -field=token auth/kubernetes/login role=bootstrap jwt="$jwt" 2>&1 >/dev/null || true)
+    case "$reason" in
+      *"invalid role name"*|*"no handler for route"*)
+        echo "No bootstrap token and the bootstrap role does not exist yet; nothing to configure"
+        exit 0
+        ;;
+    esac
+    echo "Bootstrap login failed: $reason" >&2
+    exit 1
   fi
 fi
 export BAO_TOKEN

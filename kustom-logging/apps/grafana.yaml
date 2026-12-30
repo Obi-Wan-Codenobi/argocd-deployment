@@ -11,6 +11,8 @@ spec:
     targetRevision: 15.7.0
     helm:
       values: |
+        annotations:
+          secret.reloader.stakater.com/reload: grafana-admin
         admin:
           existingSecret: grafana-admin
           userKey: admin-user
@@ -69,7 +71,7 @@ spec:
       - CreateNamespace=true
       - ServerSideApply=true
     retry:
-      limit: 10
+      limit: -1
       backoff:
         duration: 30s
         factor: 2

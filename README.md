@@ -13,7 +13,9 @@ sudo kubectl apply -n argocd \
 It creates every Application in any `kustom-*/apps/` folder and keeps them in sync with
 `main`. Its project, `apps-root`, lets it create only Applications and AppProjects, and
 the `check-apps` workflow fails a PR that puts anything else in an `apps/` folder. To add something to the cluster, merge a new file into an `apps/` folder.
-Removing a file does not delete the app: delete it in Argo as well. The root app is
+Removing a file makes the root app delete that Application, but not what it runs: no
+Application carries the `resources-finalizer.argocd.argoproj.io` finalizer (`check-apps`
+rejects it), so its pods, volumes and namespace stay until you delete them. The root app is
 in `kustom-argocd/apps/` too, so it manages itself.
 
 Every app running in the cluster has a file here:
@@ -21,7 +23,7 @@ Every app running in the cluster has a file here:
 | Folder | Apps |
 |---|---|
 | `kustom-argocd/apps/` | `root` and its project `apps-root`, `argocd` (Argo CD itself, v3.1.8, from the committed `kustom-argocd/install/install.yaml`) |
-| `kustom-infrastructure/apps/` | `cert-manager`, `cloud-flare-tunnel` |
+| `kustom-infrastructure/apps/` | `cert-manager`, `cloud-flare-tunnel`, `reloader` (restarts pods when their vault secret changes) |
 | `kustom-vault/apps/` | `openbao`, `external-secrets`, `openbao-config` |
 | `kustom-logging/apps/` | `loki`, `alloy`, `grafana`, `logging-config` |
 | `kustom-ci-runner/apps/` | `arc-controller`, `arc-runner-set-ci` (DispatcherHQ), `arc-runner-set-claude-mono-repo`, `arc-runner-set-trading-back-testing`, `arc-runner-set-argocd-deployment`, `arc-runner-config` |
@@ -31,8 +33,24 @@ Every app running in the cluster has a file here:
 | `kustom-trading-back-testing/apps/` | `trading-back-testing` (trading-back-testing's namespace, vault secret and network policy) |
 
 `argocd` syncs only when you press Sync, so you can read the diff
-first. Every other app syncs on its own and retries a failed sync for about an hour, so
-an app that needs a CRD from another app catches up once that CRD exists.
+first. Every other app syncs on its own and retries a failed sync forever (30s, doubling,
+at most 10 minutes apart; `check-apps` requires `retry.limit: -1`), so an app that needs a
+CRD or a secret from another app catches up once it exists.
+
+### What fixes itself
+
+Nothing below needs `kubectl`:
+
+| Failure | What recovers it |
+|---|---|
+| An app fails to sync (missing CRD, namespace, webhook not ready) | Argo retries forever, at most 10 minutes apart |
+| A new namespace's SecretStore says the vault role does not allow it | The `openbao-config` CronJob re-applies roles and policies every 5 minutes, besides the PostSync job on each change |
+| The vault was unreachable when `openbao-config` ran | The job exits non-zero and retries; the CronJob runs again within 5 minutes |
+| A vault value is added or changed | ExternalSecrets re-read the vault every 5 minutes; SecretStores re-check the vault every minute |
+| A pod started before its secret existed or changed | Reloader restarts `portfolio-website`, `dispatcherhq-api` and `grafana` when their Secret is created or changes |
+| A database password changes in the vault, or Postgres starts late | The `postgres-setup` CronJob creates or updates roles, databases and passwords every 5 minutes |
+| A resource or Application is removed from git | Argo prunes it, except in `openbao` (prune off to protect the vault) and `argocd` (manual) |
+| A sync hook cannot finish (for example its Secret is missing) | Every hook Job has `activeDeadlineSeconds`, so it fails, the sync ends and Argo retries; the database setup is not a hook at all |
 `kustom-infrastructure/ingres-nginx/` is unused: traefik is the ingress controller.
 
 Secrets never go here. They go in the vault, and each app's `vault.yaml` pulls them in.
@@ -100,7 +118,8 @@ Details in [kustom-logging](kustom-logging/README.md). Needs the vault first.
       policy: action **Service Auth**, include that service token.
 - [ ] Check that `grafana` and `logs` have DNS records pointing at the tunnel.
 - [ ] Nothing to paste: the root app creates the four logging apps. Grafana stays
-      not ready until `kv/ns/logging/grafana-admin` exists.
+      not ready until `kv/ns/logging/grafana-admin` exists, then starts by itself within
+      about 5 minutes.
 - [ ] Check: `kubectl -n logging get pods` shows loki, grafana and alloy running, and
       https://grafana.kadesingleton.com shows the Platform and Portfolio dashboards
       with data.
@@ -174,10 +193,10 @@ inside a URL) and never reuse one. Run the `kubectl` steps on the server.
 - [ ] Check the pods and secrets:
       `kubectl -n databases get pods,pvc,externalsecret` shows `postgres-0` ready, both PVCs
       bound and both ExternalSecrets `SecretSynced`;
-      `kubectl -n databases logs job/postgres-setup` ends with "database setup complete";
+      the latest `postgres-setup-*` job (`kubectl -n databases get jobs`) logs "database setup complete";
       `kubectl -n trading-back-testing get externalsecret` and `kubectl -n prod get externalsecret` show
-      `SecretSynced`. If one says the role is not allowed, check
-      `kubectl -n openbao logs job/openbao-config` ends with "OpenBao configured".
+      `SecretSynced`. A new namespace can show the role as not allowed for up to 5 minutes,
+      until the `openbao-config` CronJob runs; its jobs end with "OpenBao configured".
 - [ ] Check the isolation. The first command must print `trading_back_testing_app`, the second must fail with
       "pg_hba.conf rejects connection":
   ```
@@ -192,9 +211,8 @@ inside a URL) and never reuse one. Run the `kubectl` steps on the server.
       `kubectl run np --rm -it --restart=Never --image=postgres:16.16-alpine3.25 -- pg_isready -h postgres.databases -t 5`
       must report "no response". If it answers "accepting connections", the cluster ignores
       NetworkPolicy and only the logins and pg_hba protect the database; tell Claude.
-- [ ] Restart the site so it reads the new `DATABASE_URL`:
-      `kubectl rollout restart deployment/portfolio-website -n prod`, then open
-      https://kadesingleton.com/studio and check pages and links still record.
+- [ ] Open https://kadesingleton.com/studio and check pages and links still record.
+      Reloader restarts the site by itself once `portfolio-secrets` has the new `DATABASE_URL`.
 - [ ] Delete the old database's volume (it held nothing to keep; Argo does not delete
       volumes): `kubectl -n prod delete pvc data-portfolio-db-0`.
 - [ ] After 03:15 UTC check the first backup, or run one now:
@@ -217,7 +235,6 @@ Secrets now come from OpenBao ([kustom-vault](kustom-vault/README.md)).
       `DATABASE_URL`, `STUDIO_PASSWORD` and `STUDIO_SECRET`.
 - [ ] Check that `kubectl -n databases get pods,pvc` shows `postgres-0` ready and its
       volume bound.
-- [ ] Restart the site.
 - [ ] Sign in at https://kadesingleton.com/studio.
 - [ ] In a private window, open a few pages, then look for that visit in the studio.
 - [ ] Create a link in the studio, click it, and check that the click is counted.
@@ -261,18 +278,18 @@ layout, how to add a secret and how agents read them. Put values in the vault UI
 https://vault.kadesingleton.com; the `ExternalSecret` in each overlay syncs them into the
 namespace.
 
-After changing a value, the `ExternalSecret` picks it up within its `refreshInterval` (1h).
-To skip the wait, then restart the pods so they read it:
+After changing a value, the `ExternalSecret` picks it up within its `refreshInterval` (5m),
+and Reloader restarts the pods that use it. Optional, to skip the wait:
 
     kubectl annotate externalsecret <name> -n <ns> force-sync=$(date +%s) --overwrite
-    kubectl rollout restart deployment -n <ns>
+
+A new workload that reads a vault Secret: add the annotation
+`reloader.stakater.com/auto: "true"` to its Deployment, and its namespace to `reloader.namespaces`
+in `kustom-infrastructure/apps/reloader.yaml` (Reloader may only see the namespaces listed there).
 
 ### portfolio-website notes
 
-Pods read the secret when they start, so restart after changing a value:
-```
-kubectl rollout restart deployment/portfolio-website -n prod
-```
+Pods read the secret when they start; Reloader restarts them when `portfolio-secrets` changes.
 
 The database is the shared Postgres in the `databases` namespace
 ([kustom-databases](kustom-databases/README.md)). The site connects as `portfolio_app` with
@@ -281,8 +298,8 @@ the `DATABASE_URL` from the vault. Backups run nightly (7 kept); to take a copy 
 kubectl -n databases create job --from=cronjob/postgres-backup backup-now
 ```
 
-To move to a hosted Postgres later, restore a dump there, change `DATABASE_URL`
-and restart the site.
+To move to a hosted Postgres later, restore a dump there and change `DATABASE_URL`; the site
+restarts by itself.
 
 ## Manual bootstrap secrets
 

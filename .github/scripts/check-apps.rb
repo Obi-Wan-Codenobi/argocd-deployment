@@ -22,6 +22,20 @@ files.each do |file|
   if kind == "Application" && doc.dig("spec", "project") == "apps-root" && meta["name"] != "root"
     problems << "#{file}: only the root app may use project apps-root"
   end
+  next unless kind == "Application"
+
+  if (meta["finalizers"] || []).any? { |f| f.start_with?("resources-finalizer.argocd.argoproj.io") }
+    problems << "#{file}: must not set the resources finalizer, or the root app pruning it would delete its workloads"
+  end
+  sync = doc.dig("spec", "syncPolicy") || {}
+  if meta["name"] == "argocd"
+    problems << "#{file}: the argocd app must stay manual (no syncPolicy.automated)" if sync.key?("automated")
+  elsif sync.key?("automated")
+    retry_policy = sync["retry"] || {}
+    limit = retry_policy["limit"]
+    problems << "#{file}: automated apps must retry forever (syncPolicy.retry.limit: -1)" unless limit.is_a?(Integer) && limit.negative?
+    problems << "#{file}: automated apps must set syncPolicy.retry.backoff.maxDuration" unless retry_policy.dig("backoff", "maxDuration")
+  end
 end
 
 puts "checked #{files.length} files"

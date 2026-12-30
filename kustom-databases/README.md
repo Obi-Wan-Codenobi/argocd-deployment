@@ -12,7 +12,7 @@ committed here: every password comes from the vault.
 | `apps/databases.yaml` | Argo Application (`databases`), created by the root app |
 | `server/postgres.yaml` | StatefulSet (10Gi volume) and Service. Bootstrap superuser is `pgadmin` |
 | `server/config/pg_hba.conf` | The only allowed logins, all scram-sha-256, everything else rejected |
-| `server/setup-job.yaml`, `server/config/setup.sh`, `server/config/app.sql` | PostSync hook, safe to re-run: creates databases and roles, resets passwords |
+| `server/setup-cronjob.yaml`, `server/config/setup.sh`, `server/config/app.sql` | CronJob every 5 minutes (each run stopped after 4), safe to re-run: creates databases and roles, resets passwords |
 | `server/backup.yaml`, `server/config/backup.sh` | Nightly 03:15 UTC `pg_dump -Fc` per database to a separate PVC, newest 7 kept |
 | `server/networkpolicy.yaml` | Default deny ingress; port 5432 open only to the pods listed below |
 | `server/vault.yaml` | SecretStore and ExternalSecrets for `kv/ns/databases/postgres-admin` and `kv/ns/databases/app-passwords` |
@@ -59,18 +59,27 @@ share one server's CPU, memory and connection limit.
 1. Merge. The root app creates `databases` and `trading-back-testing`; `openbao-config` re-runs and adds both
    namespaces to the `workload` role.
 2. Check `kubectl -n databases get pods,pvc,externalsecret`: `postgres-0` ready, both PVCs
-   bound, both ExternalSecrets `SecretSynced`. `kubectl -n databases logs job/postgres-setup`
-   ends with "database setup complete". `kubectl -n trading-back-testing get externalsecret` shows
+   bound, both ExternalSecrets `SecretSynced`. Within 5 minutes the latest `postgres-setup-*`
+   job (`kubectl -n databases get jobs`) logs "database setup complete". `kubectl -n trading-back-testing get externalsecret` shows
    `SecretSynced`.
 3. Run the isolation checks in the root README.
-4. Restart the portfolio site so it reads the new `DATABASE_URL`.
+4. Nothing to restart: Reloader restarts the portfolio site when `portfolio-secrets` changes.
+
+The setup is a CronJob, not an Argo sync hook, on purpose: a hook whose Secret does not exist
+yet waits forever and keeps the `databases` sync running, so Argo never retries. Now a missing
+vault entry only means the setup runs fail until you add it; then the ExternalSecrets copy it
+within 5 minutes, Postgres starts, and the next setup run creates the roles and databases.
 
 ## Rotate a password
 
-Change it in both vault paths, force-sync the ExternalSecrets
-(`kubectl annotate externalsecret <name> -n <ns> force-sync=$(date +%s) --overwrite`), delete
-the finished setup Job (`kubectl -n databases delete job postgres-setup`) and sync `databases`
-in Argo so the PostSync hook runs again, then restart the app.
+App passwords: change the value in both vault paths (`kv/ns/databases/app-passwords` and the
+app's own path). Within about 10 minutes the ExternalSecrets copy it, the `postgres-setup`
+CronJob sets it on the role and Reloader restarts the portfolio site. The app may fail to log in
+for those few minutes.
+
+The `pgadmin` password is set only when the data volume is first created, so changing
+`kv/ns/databases/postgres-admin` alone breaks the setup and backup jobs. Change it in Postgres
+first (`ALTER ROLE pgadmin PASSWORD ...`), then in the vault.
 
 ## Restore
 

@@ -10,9 +10,23 @@ Nothing secret is committed here: every file in this folder is safe in a public 
 | `apps/openbao-app.yaml` | Argo Application: OpenBao server (UI on, 2Gi volume, auto-unseal from a static key) |
 | `apps/external-secrets-app.yaml` | Argo Application: External Secrets Operator |
 | `apps/openbao-config-app.yaml` | Argo Application: the `config/` folder (policies, roles, bootstrap job) |
-| `config/` | A PostSync job that idempotently enables `kv`, Kubernetes auth, policies and roles |
+| `config/` | A PostSync job, and the same script as a CronJob every 5 minutes, that idempotently enable `kv`, Kubernetes auth, policies and roles |
 
 The root app (`kustom-argocd/apps/root.yaml`) creates the three Applications from `apps/`. Keep comments out of `values`.
+
+`config/bootstrap.sh` runs on every change to `config/` (PostSync job, stopped after 5
+minutes so it can never hold a sync open) and every 5 minutes (CronJob `openbao-config`), so a
+new line in `roles.txt` or a new policy applies by itself and a failed run is repeated. It
+waits up to 60s for OpenBao, then:
+
+- unreachable: exits 1, so the job retries and the CronJob tries again 5 minutes later;
+- reachable but not initialised or sealed (a first install): exits 0, nothing to do yet;
+- no bootstrap token and no `bootstrap` role yet: exits 0, waiting for the one-time token;
+- otherwise configures everything and prints "OpenBao configured".
+
+The CronJob logs in only through the Kubernetes `bootstrap` role, with the same ServiceAccount
+(`openbao-bootstrap`, no Kubernetes permissions) and the same `admin-config` policy as the job.
+It never reads `openbao-bootstrap-token`; only the PostSync job does.
 The cloudflared route `vault.kadesingleton.com` exposes the UI only. The API stays inside the cluster.
 
 ## Secret layout (the path is the alias)

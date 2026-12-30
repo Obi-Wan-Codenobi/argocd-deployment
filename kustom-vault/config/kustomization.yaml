@@ -6,6 +6,7 @@ namespace: openbao
 resources:
   - rbac.yaml
   - job.yaml
+  - cronjob.yaml
   - networkpolicy.yaml
 
 configMapGenerator:
