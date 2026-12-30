@@ -7,7 +7,8 @@ resources:
   - vault.yaml
   - postgres.yaml
   - setup-cronjob.yaml
-  - backup.yaml
+  # Backups paused until there is somewhere to copy them to.
+  # - backup.yaml
   - networkpolicy.yaml
 
 configMapGenerator:
@@ -20,8 +21,8 @@ configMapGenerator:
       - app.sql=config/app.sql
     options:
       disableNameSuffixHash: true
-  - name: postgres-backup
-    files:
-      - backup.sh=config/backup.sh
-    options:
-      disableNameSuffixHash: true
+  # - name: postgres-backup
+  #   files:
+  #     - backup.sh=config/backup.sh
+  #   options:
+  #     disableNameSuffixHash: true

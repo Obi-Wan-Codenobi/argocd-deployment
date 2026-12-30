@@ -45,7 +45,9 @@ check("no other policy in databases allows ingress", (policies - [deny, allow]).
 
 sts = db.find { |d| d["kind"] == "StatefulSet" && d.dig("metadata", "name") == "postgres" }
 check("the policy selects the postgres pods", sts && sts.dig("spec", "template", "metadata", "labels", "app") == "postgres")
-%w[postgres-setup postgres-backup].each do |label|
+backups_on = YAML.load_file(File.join(ROOT, "kustom-databases/server/kustomization.yaml"))["resources"].include?("backup.yaml")
+puts "SKIP postgres-backup label check: backup.yaml is commented out" unless backups_on
+(backups_on ? %w[postgres-setup postgres-backup] : %w[postgres-setup]).each do |label|
   pod_labels = db.flat_map do |d|
     [d.dig("spec", "template", "metadata", "labels"), d.dig("spec", "jobTemplate", "spec", "template", "metadata", "labels")]
   end.compact
