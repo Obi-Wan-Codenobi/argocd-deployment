@@ -6,7 +6,7 @@ export PGHOST PGUSER PGPASSWORD
 keep=${KEEP:-7}
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 
-for db in portfolio strategy_arena; do
+for db in portfolio trading_back_testing; do
   tmp="/backups/.$db-$stamp.partial"
   pg_dump -Fc -d "$db" -f "$tmp"
   mv "$tmp" "/backups/$db-$stamp.dump"
