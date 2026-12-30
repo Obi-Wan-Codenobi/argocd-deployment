@@ -1,17 +1,17 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: arena
+  name: trading-back-testing
   namespace: argocd
 spec:
   project: default
   source:
     repoURL: https://github.com/Obi-Wan-Codenobi/argocd-deployment.git
     targetRevision: main
-    path: kustom-arena/config
+    path: kustom-trading-back-testing/config
   destination:
     server: https://kubernetes.default.svc
-    namespace: arena
+    namespace: trading-back-testing
   syncPolicy:
     automated:
       prune: true

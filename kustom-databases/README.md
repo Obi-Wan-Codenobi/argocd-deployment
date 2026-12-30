@@ -1,7 +1,7 @@
 # kustom-databases
 
 One shared Postgres 16 (`postgres:16.16-alpine3.25`, service
-`postgres.databases.svc.cluster.local:5432`) for the portfolio site and Strategy Arena. The root
+`postgres.databases.svc.cluster.local:5432`) for the portfolio site and trading-back-testing. The root
 app creates it from `apps/databases.yaml`; the manifests are in `server/`. Nothing secret is
 committed here: every password comes from the vault.
 
@@ -19,7 +19,7 @@ committed here: every password comes from the vault.
 | `tests/isolation.test.sh` | Throwaway Docker Postgres test of pg_hba, roles, privileges and backups (needs docker) |
 | `tests/networkpolicy.test.rb` | Renders the manifests and checks the NetworkPolicy peers, labels and image pin (needs kubectl and ruby) |
 
-The Strategy Arena side is `kustom-arena/` (namespace `arena`, ExternalSecret `arena-secrets`,
+The trading-back-testing side is `kustom-trading-back-testing/` (namespace `trading-back-testing`, ExternalSecret `trading-back-testing-secrets`,
 same-namespace/tunnel/traefik ingress policy).
 
 ## Vault entries
@@ -27,28 +27,28 @@ same-namespace/tunnel/traefik ingress policy).
 | Path | Keys | Read by |
 |---|---|---|
 | `kv/ns/databases/postgres-admin` | `POSTGRES_PASSWORD` | Postgres, setup Job, backup CronJob |
-| `kv/ns/databases/app-passwords` | `PORTFOLIO_APP_PASSWORD`, `ARENA_APP_PASSWORD` | setup Job |
+| `kv/ns/databases/app-passwords` | `PORTFOLIO_APP_PASSWORD`, `TRADING_BACK_TESTING_APP_PASSWORD` | setup Job |
 | `kv/ns/prod/portfolio-secrets` | `DATABASE_URL` = `postgres://portfolio_app:<PORTFOLIO_APP_PASSWORD>@postgres.databases.svc.cluster.local:5432/portfolio` (plus `STUDIO_PASSWORD`, `STUDIO_SECRET`) | portfolio site |
-| `kv/ns/arena/arena-secrets` | `DB_PASS` = `<ARENA_APP_PASSWORD>` | Strategy Arena (the ExternalSecret adds `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_NAME`, `DB_SSLMODE`) |
+| `kv/ns/trading-back-testing/trading-back-testing-secrets` | `DB_PASS` = `<TRADING_BACK_TESTING_APP_PASSWORD>` | trading-back-testing (the ExternalSecret adds `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_NAME`, `DB_SSLMODE`) |
 
 Each app password is written twice on purpose: a namespace can read only its own
 `kv/ns/<namespace>/` path, so the apps never see `kv/ns/databases/`.
 
 ## How the apps are kept apart
 
-1. Credentials: each app has its own login (`portfolio_app`, `arena_app`: no superuser, createdb,
+1. Credentials: each app has its own login (`portfolio_app`, `trading_back_testing_app`: no superuser, createdb,
    createrole, replication or bypassrls). The admin password lives only in `databases`, and only
    the setup Job and the backup CronJob use it.
-2. `pg_hba.conf`: `portfolio_app` only to `portfolio`, `arena_app` only to `strategy_arena`,
+2. `pg_hba.conf`: `portfolio_app` only to `portfolio`, `trading_back_testing_app` only to `trading_back_testing`,
    everything else rejected.
 3. Database privileges: `CONNECT` revoked from PUBLIC and granted to the owner; the `public`
    schema is revoked from PUBLIC and owned by the app role; `postgres` and `template1` are closed.
 4. NetworkPolicy: port 5432 accepts only pods labelled `app=portfolio-website` in `prod`, pods
-   labelled `postgres-client=strategy-arena` in `arena`, and the setup and backup pods
+   labelled `postgres-client=trading-back-testing` in `trading-back-testing`, and the setup and backup pods
    (`app=postgres-setup`, `app=postgres-backup`) in `databases`. Postgres cannot see a pod's
-   identity in `pg_hba`, so this layer limits who may even try a password. When Strategy Arena's
-   Deployments are added to `kustom-arena`, give the pods that use the database the label
-   `postgres-client: strategy-arena`.
+   identity in `pg_hba`, so this layer limits who may even try a password. When trading-back-testing's
+   Deployments are added to `kustom-trading-back-testing`, give the pods that use the database the label
+   `postgres-client: trading-back-testing`.
 
 Limits: role and database names are visible to every login (`pg_roles`, `pg_database`); no TLS in
 the cluster (`sslmode=disable`); the backup volume sits on the same disk as the data; both apps
@@ -56,11 +56,11 @@ share one server's CPU, memory and connection limit.
 
 ## Set up (after the vault entries above exist)
 
-1. Merge. The root app creates `databases` and `arena`; `openbao-config` re-runs and adds both
+1. Merge. The root app creates `databases` and `trading-back-testing`; `openbao-config` re-runs and adds both
    namespaces to the `workload` role.
 2. Check `kubectl -n databases get pods,pvc,externalsecret`: `postgres-0` ready, both PVCs
    bound, both ExternalSecrets `SecretSynced`. `kubectl -n databases logs job/postgres-setup`
-   ends with "database setup complete". `kubectl -n arena get externalsecret` shows
+   ends with "database setup complete". `kubectl -n trading-back-testing get externalsecret` shows
    `SecretSynced`.
 3. Run the isolation checks in the root README.
 4. Restart the portfolio site so it reads the new `DATABASE_URL`.
@@ -77,7 +77,7 @@ in Argo so the PostSync hook runs again, then restart the app.
 Dumps are on the `postgres-backups` volume. Start a pod in `databases` with the label
 `app=postgres-setup` that mounts the claim, then run
 `pg_restore --clean --if-exists --no-owner --role=portfolio_app -d portfolio /backups/<file>.dump`
-(or `strategy_arena` / `arena_app`). Copy dumps off the machine now and then.
+(or `trading_back_testing` / `trading_back_testing_app`). Copy dumps off the machine now and then.
 
 ## Test
 
@@ -86,6 +86,6 @@ bash kustom-databases/tests/isolation.test.sh
 ruby kustom-databases/tests/networkpolicy.test.rb
 ```
 
-The first starts `arena-argocd-pg` (plus a network and volume with that prefix), runs the setup
+The first starts `trading-argocd-pg` (plus a network and volume with that prefix), runs the setup
 three times (the third with a rotated password), checks cross-database and privilege isolation
 and the backup rotation, then removes everything.

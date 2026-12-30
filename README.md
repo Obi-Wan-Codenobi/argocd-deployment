@@ -27,8 +27,8 @@ Every app running in the cluster has a file here:
 | `kustom-ci-runner/apps/` | `arc-controller`, `arc-runner-set-ci` (DispatcherHQ), `arc-runner-set-claude-mono-repo`, `arc-runner-set-trading-back-testing`, `arc-runner-set-argocd-deployment`, `arc-runner-config` |
 | `kustom-dispatcherhq/apps/` | `dev-dispatcherhq-api`, `dispatcherhq-client` |
 | `kustom-portfolio-website/apps/` | `portfolio-website-prod` |
-| `kustom-databases/apps/` | `databases` (shared Postgres for the portfolio site and Strategy Arena) |
-| `kustom-arena/apps/` | `arena` (Strategy Arena's namespace, vault secret and network policy) |
+| `kustom-databases/apps/` | `databases` (shared Postgres for the portfolio site and trading-back-testing) |
+| `kustom-trading-back-testing/apps/` | `trading-back-testing` (trading-back-testing's namespace, vault secret and network policy) |
 
 `argocd` syncs only when you press Sync, so you can read the diff
 first. Every other app syncs on its own and retries a failed sync for about an hour, so
@@ -43,11 +43,11 @@ Secrets never go here. They go in the vault, and each app's `vault.yaml` pulls t
   through External Secrets. No app can write to the vault or read another app's path.
 - Only `external-secrets`, `cloudflare-tunnel`, `agents`, `agents-lowtrust` and `openbao`
   itself can reach the vault (`kustom-vault/config/networkpolicy.yaml`).
-- App namespaces (`prod`, `prod-dispatcherhq`, `dev-dispatcherhq`, `logging`, `arena`) accept
+- App namespaces (`prod`, `prod-dispatcherhq`, `dev-dispatcherhq`, `logging`, `trading-back-testing`) accept
   traffic only from themselves, the tunnel and traefik. An app that must call another
   namespace needs that namespace added to the target's `networkpolicy.yaml`.
 - The shared Postgres in `databases` accepts port 5432 only from the portfolio pods in `prod`,
-  pods labelled `postgres-client=strategy-arena` in `arena`, and its own setup and backup
+  pods labelled `postgres-client=trading-back-testing` in `trading-back-testing`, and its own setup and backup
   jobs. Each app has its own login and database ([kustom-databases](kustom-databases/README.md)).
 - CI runners get no Kubernetes token and reach only DNS and the internet: not the vault,
   the cluster API or the home network.
@@ -149,7 +149,7 @@ Details in [kustom-logging](kustom-logging/README.md). Needs the vault first.
 
 Details in [kustom-databases](kustom-databases/README.md). One Postgres server in the
 `databases` namespace serves the portfolio site (`portfolio` database, login `portfolio_app`)
-and Strategy Arena (`strategy_arena` database, login `arena_app`). Neither login can reach the
+and trading-back-testing (`trading_back_testing` database, login `trading_back_testing_app`). Neither login can reach the
 other's database. Generate every password with
 `openssl rand -base64 24 | tr -d '/+=' | head -c 32` (letters and digits only, so it is safe
 inside a URL) and never reuse one. Run the `kubectl` steps on the server.
@@ -158,36 +158,36 @@ inside a URL) and never reuse one. Run the `kubectl` steps on the server.
   - [ ] `kv/ns/databases/postgres-admin`, key `POSTGRES_PASSWORD`: the `pgadmin` superuser
         password. Only the database's setup and backup jobs use it; no app gets it.
   - [ ] `kv/ns/databases/app-passwords`, keys `PORTFOLIO_APP_PASSWORD` and
-        `ARENA_APP_PASSWORD` (a new password each).
+        `TRADING_BACK_TESTING_APP_PASSWORD` (a new password each).
   - [ ] `kv/ns/prod/portfolio-secrets`, key `DATABASE_URL`:
         `postgres://portfolio_app:<PORTFOLIO_APP_PASSWORD>@postgres.databases.svc.cluster.local:5432/portfolio`
         (alongside `STUDIO_PASSWORD` and `STUDIO_SECRET`; `POSTGRES_PASSWORD` is no longer
         used, delete it if present).
-  - [ ] `kv/ns/arena/arena-secrets`, key `DB_PASS`: the same value as `ARENA_APP_PASSWORD`.
+  - [ ] `kv/ns/trading-back-testing/trading-back-testing-secrets`, key `DB_PASS`: the same value as `TRADING_BACK_TESTING_APP_PASSWORD`.
         The other `DB_*` settings come from the ExternalSecret.
 
   Each app password is entered twice on purpose: an app can read only its own namespace's
   path, never `kv/ns/databases/`.
-- [ ] Merge the PR. Nothing to paste: the root app creates `databases` and `arena`, and
+- [ ] Merge the PR. Nothing to paste: the root app creates `databases` and `trading-back-testing`, and
       `openbao-config` re-runs to let both namespaces read their vault paths. Argo also prunes
       the old `portfolio-db` StatefulSet and Service from `prod`.
 - [ ] Check the pods and secrets:
       `kubectl -n databases get pods,pvc,externalsecret` shows `postgres-0` ready, both PVCs
       bound and both ExternalSecrets `SecretSynced`;
       `kubectl -n databases logs job/postgres-setup` ends with "database setup complete";
-      `kubectl -n arena get externalsecret` and `kubectl -n prod get externalsecret` show
+      `kubectl -n trading-back-testing get externalsecret` and `kubectl -n prod get externalsecret` show
       `SecretSynced`. If one says the role is not allowed, check
       `kubectl -n openbao logs job/openbao-config` ends with "OpenBao configured".
-- [ ] Check the isolation. The first command must print `arena_app`, the second must fail with
+- [ ] Check the isolation. The first command must print `trading_back_testing_app`, the second must fail with
       "pg_hba.conf rejects connection":
   ```
-  A=$(kubectl -n databases get secret postgres-app-passwords -o jsonpath='{.data.ARENA_APP_PASSWORD}' | base64 -d)
+  A=$(kubectl -n databases get secret postgres-app-passwords -o jsonpath='{.data.TRADING_BACK_TESTING_APP_PASSWORD}' | base64 -d)
   kubectl -n databases run pgtest --rm -it --restart=Never --image=postgres:16.16-alpine3.25 --labels=app=postgres-setup \
-    --env=PGPASSWORD="$A" -- psql -h postgres -U arena_app -d strategy_arena -c 'select current_user'
+    --env=PGPASSWORD="$A" -- psql -h postgres -U trading_back_testing_app -d trading_back_testing -c 'select current_user'
   kubectl -n databases run pgtest --rm -it --restart=Never --image=postgres:16.16-alpine3.25 --labels=app=postgres-setup \
-    --env=PGPASSWORD="$A" -- psql -h postgres -U arena_app -d portfolio -c 'select 1'
+    --env=PGPASSWORD="$A" -- psql -h postgres -U trading_back_testing_app -d portfolio -c 'select 1'
   ```
-  Repeat with `portfolio_app` / `PORTFOLIO_APP_PASSWORD` against `strategy_arena`.
+  Repeat with `portfolio_app` / `PORTFOLIO_APP_PASSWORD` against `trading_back_testing`.
 - [ ] Check the NetworkPolicy is enforced: from the `default` namespace,
       `kubectl run np --rm -it --restart=Never --image=postgres:16.16-alpine3.25 -- pg_isready -h postgres.databases -t 5`
       must report "no response". If it answers "accepting connections", the cluster ignores

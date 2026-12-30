@@ -2,7 +2,7 @@
 set -eu
 
 : "${PGHOST:?}" "${PGUSER:?}" "${PGPASSWORD:?}"
-: "${PORTFOLIO_APP_PASSWORD:?}" "${ARENA_APP_PASSWORD:?}"
+: "${PORTFOLIO_APP_PASSWORD:?}" "${TRADING_BACK_TESTING_APP_PASSWORD:?}"
 export PGHOST PGUSER PGPASSWORD
 export PGDATABASE=postgres
 here=$(dirname "$0")
@@ -19,7 +19,7 @@ SQL
 
 psql -v ON_ERROR_STOP=1 -q -v role=portfolio_app -v db=portfolio \
   -v pwenv=PORTFOLIO_APP_PASSWORD -f "$here/app.sql"
-psql -v ON_ERROR_STOP=1 -q -v role=arena_app -v db=strategy_arena \
-  -v pwenv=ARENA_APP_PASSWORD -f "$here/app.sql"
+psql -v ON_ERROR_STOP=1 -q -v role=trading_back_testing_app -v db=trading_back_testing \
+  -v pwenv=TRADING_BACK_TESTING_APP_PASSWORD -f "$here/app.sql"
 
 echo "database setup complete"

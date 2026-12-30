@@ -25,7 +25,7 @@ spec:
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
-  name: arena-secrets
+  name: trading-back-testing-secrets
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
 spec:
@@ -34,7 +34,7 @@ spec:
     name: openbao
     kind: SecretStore
   target:
-    name: arena-secrets
+    name: trading-back-testing-secrets
     creationPolicy: Owner
     template:
       engineVersion: v2
@@ -42,9 +42,9 @@ spec:
       data:
         DB_HOST: postgres.databases.svc.cluster.local
         DB_PORT: "5432"
-        DB_USER: arena_app
-        DB_NAME: strategy_arena
+        DB_USER: trading_back_testing_app
+        DB_NAME: trading_back_testing
         DB_SSLMODE: disable
   dataFrom:
     - extract:
-        key: ns/arena/arena-secrets
+        key: ns/trading-back-testing/trading-back-testing-secrets
