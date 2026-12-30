@@ -13,7 +13,6 @@ spec:
       releaseName: ci-trading-back-testing
       values: |
         githubConfigUrl: https://github.com/Obi-Wan-Codenobi/trading-back-testing
-        runnerScaleSetName: ci
         githubConfigSecret: arc-runner-github-token
         controllerServiceAccount:
           namespace: arc-systems

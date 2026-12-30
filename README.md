@@ -129,8 +129,10 @@ Details in [kustom-logging](kustom-logging/README.md). Needs the vault first.
       CI job in each repo. The runner sets sync on their own. The runners only reach the
       internet, so a job that needs something on the home network fails.
 - [ ] Add a repo: copy `kustom-ci-runner/apps/arc-runner-set-claude-mono-repo.yaml`, change
-      the name, `releaseName` and `githubConfigUrl`, make sure the token covers the repo, and
-      set the repo variable `CI_RUNNER` to `ci`.
+      the name, `releaseName` (`ci-<repo>`, unique, at most 45 characters) and
+      `githubConfigUrl`, make sure the token covers the repo, and set the repo variable
+      `CI_RUNNER` to that `releaseName`. The release name is the runner set's name and its
+      label, so two sets sharing one overwrite each other.
 - [ ] Press Sync on `argocd` after reading its diff. It should show no changes to the
       running pods.
 
