@@ -134,7 +134,7 @@ Details in [kustom-logging](kustom-logging/README.md). Needs the vault first.
 - [ ] Press Sync on `argocd` after reading its diff. It should show no changes to the
       running pods.
 
-- [ ] Allow 2 runners: change `maxRunners` in `kustom-ci-runner/apps/arc-runner-set-ci.yaml`,
+- [x] Allow 2 runners: change `maxRunners` in `kustom-ci-runner/apps/arc-runner-set-ci.yaml`,
       merge. Run two jobs at once and check `kubectl top nodes`
       stays under about 85% memory.
 
