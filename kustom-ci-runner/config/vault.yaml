@@ -37,6 +37,10 @@ spec:
   target:
     name: arc-runner-github-token
     creationPolicy: Owner
+    template:
+      engineVersion: v2
+      data:
+        github_token: '{{ .github_token | trim }}'
   dataFrom:
     - extract:
         key: ns/arc-runners/github-token

@@ -165,7 +165,8 @@ Details in [kustom-logging](kustom-logging/README.md). Needs the vault first.
       restarts, pods stuck Pending), with dashboards in Grafana and alerts to Discord.
 
 Rotating the runner's GitHub token: store the new token in the vault as a new version and
-nothing else. The secret syncs within 5 minutes, and `arc-listener-refresh` nudges every
+nothing else. Stray spaces or a line break around the pasted value are trimmed when the
+token is copied into the cluster; untrimmed, Go rejects the header and every runner set stops. The secret syncs within 5 minutes, and `arc-listener-refresh` nudges every
 listener every 5 minutes so the runner controller rewrites its copy of the token and restarts
 it. The controller does not watch secrets, so without the nudge a rotated token leaves the
 listeners on the old one for hours. The nudge can only get, list and patch
