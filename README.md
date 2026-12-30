@@ -24,7 +24,7 @@ Every app running in the cluster has a file here:
 | `kustom-infrastructure/apps/` | `cert-manager`, `cloud-flare-tunnel` |
 | `kustom-vault/apps/` | `openbao`, `external-secrets`, `openbao-config` |
 | `kustom-logging/apps/` | `loki`, `alloy`, `grafana`, `logging-config` |
-| `kustom-ci-runner/apps/` | `arc-controller`, `arc-runner-set-ci` (DispatcherHQ), `arc-runner-set-claude-mono-repo`, `arc-runner-set-trading-back-testing`, `arc-runner-config` |
+| `kustom-ci-runner/apps/` | `arc-controller`, `arc-runner-set-ci` (DispatcherHQ), `arc-runner-set-claude-mono-repo`, `arc-runner-set-trading-back-testing`, `arc-runner-set-argocd-deployment`, `arc-runner-config` |
 | `kustom-dispatcherhq/apps/` | `dev-dispatcherhq-api`, `dispatcherhq-client` |
 | `kustom-portfolio-website/apps/` | `portfolio-website-prod` |
 
