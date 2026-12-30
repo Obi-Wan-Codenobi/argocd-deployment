@@ -15,6 +15,9 @@ spec:
         githubConfigUrl: https://github.com/Obi-Wan-Codenobi/claude-mono-repo
         runnerScaleSetName: ci
         githubConfigSecret: arc-runner-github-token
+        controllerServiceAccount:
+          namespace: arc-systems
+          name: arc-gha-rs-controller
         minRunners: 0
         maxRunners: 1
         containerMode:

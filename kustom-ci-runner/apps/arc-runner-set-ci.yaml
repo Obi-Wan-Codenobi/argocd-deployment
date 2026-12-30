@@ -14,6 +14,9 @@ spec:
       values: |
         githubConfigUrl: https://github.com/Obi-Wan-Codenobi/DispatcherHQ
         githubConfigSecret: arc-runner-github-token
+        controllerServiceAccount:
+          namespace: arc-systems
+          name: arc-gha-rs-controller
         minRunners: 0
         maxRunners: 2
         containerMode:
