@@ -20,6 +20,7 @@ spec:
             - trading-back-testing
           reloadStrategy: annotations
           reloadOnCreate: true
+          syncAfterRestart: true
           ignoreJobs: true
           ignoreCronJobs: true
           readOnlyRootFileSystem: true
