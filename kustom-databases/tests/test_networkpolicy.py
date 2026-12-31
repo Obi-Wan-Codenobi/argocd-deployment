@@ -99,9 +99,27 @@ def main():
     trading = render("kustom-trading-back-testing/config")
     trading_policy = next((d for d in trading if d.get("kind") == "NetworkPolicy"), None)
     prod_policy = next(d for d in prod if d.get("kind") == "NetworkPolicy")
+    same_namespace_and_tunnel = [
+        {
+            "from": [
+                {"podSelector": {}},
+                {
+                    "namespaceSelector": {
+                        "matchExpressions": [
+                            {"key": "kubernetes.io/metadata.name", "operator": "In", "values": ["cloudflare-tunnel"]}
+                        ]
+                    }
+                },
+            ]
+        }
+    ]
     check(
-        "trading-back-testing allows ingress only from itself, kube-system and the tunnel",
-        bool(trading_policy) and dig(trading_policy, "spec", "ingress") == dig(prod_policy, "spec", "ingress"),
+        "prod allows ingress only from itself and the tunnel",
+        dig(prod_policy, "spec", "ingress") == same_namespace_and_tunnel,
+    )
+    check(
+        "trading-back-testing allows ingress only from itself and the tunnel",
+        bool(trading_policy) and dig(trading_policy, "spec", "ingress") == same_namespace_and_tunnel,
     )
 
     print()
