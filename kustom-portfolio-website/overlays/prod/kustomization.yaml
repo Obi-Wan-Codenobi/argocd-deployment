@@ -10,4 +10,4 @@ resources:
   - vault.yaml
 images:
   - name: kodenobi/portfolio-website
-    newTag: 6036e1d
+    newTag: bf9c3dc
