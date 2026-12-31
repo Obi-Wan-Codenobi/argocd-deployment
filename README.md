@@ -51,7 +51,8 @@ Nothing below needs `kubectl`:
 | A database password changes in the vault, or Postgres starts late | The `postgres-setup` CronJob creates or updates roles, databases and passwords every 5 minutes |
 | A resource or Application is removed from git | Argo prunes it, except in `openbao` (prune off to protect the vault) and `argocd` (manual) |
 | A sync hook cannot finish (for example its Secret is missing) | Every hook Job has `activeDeadlineSeconds`, so it fails, the sync ends and Argo retries; the database setup is not a hook at all |
-`kustom-infrastructure/ingres-nginx/` is unused: traefik is the ingress controller.
+
+Public traffic arrives only through the Cloudflare tunnel (the `cloud-flare-tunnel` app).
 
 Secrets never go here. They go in the vault, and each app's `vault.yaml` pulls them in.
 
@@ -62,7 +63,7 @@ Secrets never go here. They go in the vault, and each app's `vault.yaml` pulls t
 - Only `external-secrets`, `cloudflare-tunnel`, `agents`, `agents-lowtrust` and `openbao`
   itself can reach the vault (`kustom-vault/config/networkpolicy.yaml`).
 - App namespaces (`prod`, `prod-dispatcherhq`, `dev-dispatcherhq`, `logging`, `trading-back-testing`) accept
-  traffic only from themselves, the tunnel and traefik. An app that must call another
+  traffic only from themselves and the tunnel. An app that must call another
   namespace needs that namespace added to the target's `networkpolicy.yaml`.
 - The shared Postgres in `databases` accepts port 5432 only from the portfolio pods in `prod`,
   pods labelled `postgres-client=trading-back-testing` in `trading-back-testing`, and its own setup and backup
