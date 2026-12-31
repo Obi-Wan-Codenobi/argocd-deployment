@@ -20,7 +20,7 @@ committed here: every password comes from the vault.
 | `tests/test_networkpolicy.py` | Renders the manifests and checks the NetworkPolicy peers, labels and image pin (needs kubectl and PyYAML) |
 
 The trading-back-testing side is `kustom-trading-back-testing/` (namespace `trading-back-testing`, ExternalSecret `trading-back-testing-secrets`,
-same-namespace/tunnel/traefik ingress policy).
+ingress policy that admits only same-namespace and tunnel traffic).
 
 ## Vault entries
 

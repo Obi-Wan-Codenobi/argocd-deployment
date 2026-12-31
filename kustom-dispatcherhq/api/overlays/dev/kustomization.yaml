@@ -6,7 +6,6 @@ patches:
 resources:
   - networkpolicy.yaml
   - ../../base
-  - ingress.yaml
   - vault.yaml
 images:
   - name: kodenobi/dispatcherhq-api
