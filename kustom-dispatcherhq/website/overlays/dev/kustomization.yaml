@@ -6,7 +6,6 @@ patches:
 resources:
   - networkpolicy.yaml
   - ../../base
-  - ingress.yaml
 images:
   - name: kodenobi/dispatcherhq-client
     newTag: "d1e0d34"
