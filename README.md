@@ -47,7 +47,7 @@ Nothing below needs `kubectl`:
 | A new namespace's SecretStore says the vault role does not allow it | The `openbao-config` CronJob re-applies roles and policies every 5 minutes, besides the PostSync job on each change |
 | The vault was unreachable when `openbao-config` ran | The job exits non-zero and retries; the CronJob runs again within 5 minutes |
 | A vault value is added or changed | ExternalSecrets re-read the vault every 5 minutes; SecretStores re-check the vault every minute |
-| A pod started before its secret existed or changed | Reloader restarts `portfolio-website`, `dispatcherhq-api` and `grafana` when their Secret is created or changes |
+| A pod started before its secret existed or changed | Reloader restarts `portfolio-website`, `dispatcherhq-api` and `grafana` when their Secret is created or changes. When Reloader itself restarts, it restarts them all once, in case it missed a change |
 | A database password changes in the vault, or Postgres starts late | The `postgres-setup` CronJob creates or updates roles, databases and passwords every 5 minutes |
 | A resource or Application is removed from git | Argo prunes it, except in `openbao` (prune off to protect the vault) and `argocd` (manual) |
 | A sync hook cannot finish (for example its Secret is missing) | Every hook Job has `activeDeadlineSeconds`, so it fails, the sync ends and Argo retries; the database setup is not a hook at all |
