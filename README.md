@@ -176,6 +176,10 @@ listeners on the old one for hours. The nudge can only get, list and patch
 - [x] Allow 2 runners: change `maxRunners` in `kustom-ci-runner/apps/arc-runner-set-ci.yaml`,
       merge. Run two jobs at once and check `kubectl top nodes`
       stays under about 85% memory.
+- [ ] At most 2 runners run at once over all repos: each one reserves 1.35 of the 4 CPUs, so a
+      third waits as `Pending`. Check `kubectl -n arc-runners get pods` while several repos
+      run CI. Changing a CPU request in a runner set or `limitrange.yaml` changes this limit
+      (`kustom-ci-runner/tests/test_runner_limit.py`).
 
 ### Set up the shared Postgres
 
